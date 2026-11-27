@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LEVELS, type Progress } from "@/lib/games/olympus/levels";
-import type { MouseEvent } from "react";
 import { site } from "@/config/site";
 import { loadBest, useGame } from "@/components/games/olympus/GameContext";
 import { usesTouchControls } from "@/components/games/olympus/touch-controls";
@@ -10,6 +9,7 @@ import FullscreenHelp from "@/components/games/olympus/FullscreenHelp";
 import { missionInfo } from "@/lib/games/olympus/missions";
 import HighScores from "@/components/games/olympus/HighScores";
 import PlayerNamePrompt from "@/components/games/olympus/PlayerNamePrompt";
+import FlightSchoolIntro from "@/components/games/olympus/FlightSchoolIntro";
 
 const copy = site.olympus.title;
 const guide = site.olympus.guide;
@@ -31,18 +31,21 @@ export default function OlympusWindow() {
   const [showGuide, setShowGuide] = useState(false);
   const [showScores, setShowScores] = useState(false);
   const [showName, setShowName] = useState(false);
+  const [selectedProgress, setSelectedProgress] = useState<Progress | null>(null);
   const guideHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (showGuide) guideHeading.current?.focus();
   }, [showGuide]);
 
-  // A mouse click spawns the ship where the pointer is; Enter starts it in the middle.
-  const play = (e: MouseEvent<HTMLButtonElement>, progress: Progress) =>
-    start(e.detail === 0 ? null : { x: e.clientX, y: e.clientY }, progress);
   const onStart = () => setShowName(true);
 
-  if (showName) return <PlayerNamePrompt onPlay={play} onBack={() => setShowName(false)} />;
+  if (selectedProgress) return (
+    <FlightSchoolIntro touch={touch} onStart={(event) =>
+      start(event.detail === 0 ? null : { x: event.clientX, y: event.clientY }, selectedProgress)
+    } />
+  );
+  if (showName) return <PlayerNamePrompt onPlay={setSelectedProgress} onBack={() => setShowName(false)} />;
   if (showScores) return (
     <div className="olympus-title olympus-scores-screen" onKeyDown={(event) => {
       if (event.key === "Escape") { event.stopPropagation(); setShowScores(false); }

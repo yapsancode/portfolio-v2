@@ -233,6 +233,7 @@ export const TUNING = {
     radius: 10,
     turn: 5.4, // rad/s (~310°/s)
     thrust: 560, // px/s²
+    keyboardBrake: 12.5, // Desktop release decay in s⁻¹, about 37 px from full speed at 60 FPS.
     maxSpeed: 520,
     safeTime: 2,
     respawnTime: 1.4,
@@ -963,15 +964,12 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
       const magnitude = Math.hypot(x, y);
       const scale = magnitude > 1 ? 1 / magnitude : 1;
       ship.thrusting = magnitude > 0;
-      if (ship.thrusting) ship.angle = Math.atan2(x, -y);
-      const response = ship.thrusting ? TUNING.joystick.response : TUNING.joystick.brake;
-      const blend = 1 - Math.exp(-response * dt);
-      const maxSpeed = world.phoneMode ? TUNING.phone.maxSpeed : TUNING.joystick.maxSpeed;
-      ship.vx += (x * scale * maxSpeed - ship.vx) * blend;
-      ship.vy += (y * scale * maxSpeed - ship.vy) * blend;
-      if (!ship.thrusting && Math.hypot(ship.vx, ship.vy) < 1) {
-        ship.vx = 0;
-        ship.vy = 0;
+      if (ship.thrusting) {
+        ship.angle = Math.atan2(x, -y);
+        const blend = 1 - Math.exp(-TUNING.joystick.response * dt);
+        const maxSpeed = world.phoneMode ? TUNING.phone.maxSpeed : TUNING.joystick.maxSpeed;
+        ship.vx += (x * scale * maxSpeed - ship.vx) * blend;
+        ship.vy += (y * scale * maxSpeed - ship.vy) * blend;
       }
     } else {
       if (input.left) ship.angle -= TUNING.ship.turn * dt;
@@ -984,7 +982,14 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
         const speed = Math.min(maxSpeed, Math.hypot(ship.vx, ship.vy) + TUNING.ship.thrust * dt);
         ship.vx = Math.sin(ship.angle) * speed;
         ship.vy = -Math.cos(ship.angle) * speed;
-      } else {
+      }
+    }
+    if (!ship.thrusting) {
+      const brake = input.joystick || world.phoneMode ? TUNING.joystick.brake : TUNING.ship.keyboardBrake;
+      const decay = Math.exp(-brake * dt);
+      ship.vx *= decay;
+      ship.vy *= decay;
+      if (Math.hypot(ship.vx, ship.vy) < 1) {
         ship.vx = 0;
         ship.vy = 0;
       }

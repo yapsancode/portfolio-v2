@@ -161,7 +161,7 @@ export const site = {
         { title: "Pause or leave", text: "Tap Pause, then Resume or Exit to desktop. Rotate your phone or tablet to landscape to play." },
       ],
       keyboard: [
-        { title: "Steer", text: "Use ← and → to turn. Hold ↑ to move in the direction you face. Release ↑ to stop immediately." },
+        { title: "Steer", text: "Use ← and → to turn. Hold ↑ to move in the direction you face. Release ↑ to coast briefly to a stop." },
         { title: "Fire", text: "Hold Space to keep shooting in the direction your pointer faces. You can turn, thrust, and fire together." },
         { title: "Pause or leave", text: "Press P or Esc to open the pause menu, then choose Resume or Exit to desktop." },
       ],
