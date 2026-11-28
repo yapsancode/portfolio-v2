@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { guestProgress, latestGuest, leaderboardRequest, saveGuest } from "@/lib/games/olympus/client";
+import { guestProgress, leaderboardRequest } from "@/lib/games/olympus/client";
 import { levelInfo, parseProgress, progressAt, type Progress } from "@/lib/games/olympus/levels";
 import StartOver from "./StartOver";
 import { parseName } from "@/lib/games/olympus/leaderboard";
@@ -16,10 +16,11 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
   const [notice, setNotice] = useState("");
   const [name, setName] = useState("");
   const [reserved, setReserved] = useState(false);
-  const [busy, setBusy] = useState(true);
+  const [pending, setPending] = useState<"lookup" | "reservation" | null>("lookup");
+  const busy = pending !== null;
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -27,17 +28,17 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
     leaderboardRequest<{ name: string | null; progress: Progress | null }>("player").then((data) => {
       if (!active) return;
       if (data.name) setProgress(parseProgress(data.progress));
-      setName(data.name ?? ""); setReserved(Boolean(data.name)); setBusy(false);
+      setName(data.name ?? ""); setReserved(Boolean(data.name)); setPending(null);
     }).catch((reason) => {
       if (!active) return;
       const guest = guestProgress(); setProgress(guest.progress); setNotice(guest.notice);
-      setError(reason.message); setOffline(true); setBusy(false);
+      setError(reason.message); setOffline(true); setPending(null);
     });
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    if (!busy) (reserved ? playButton.current : input.current)?.focus();
+    if (!busy) (reserved ? playButton.current : heading.current)?.focus();
   }, [busy, reserved]);
 
   const reserve = async (event: FormEvent<HTMLFormElement>) => {
@@ -45,7 +46,7 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
     if (busy) return;
     try {
       const chosen = parseName(name);
-      setBusy(true); setError("");
+      setPending("reservation"); setError("");
       const data = await leaderboardRequest<{ name: string }>("player", "POST", { name: chosen });
       // Confirm the browser retained the ownership cookie before starting play.
       const owner = await leaderboardRequest<{ name: string | null; progress: Progress }>("player");
@@ -54,15 +55,13 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
       setName(data.name); setReserved(true); setOffline(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not reserve your name. Try again.");
-    } finally { setBusy(false); }
+    } finally { setPending(null); }
   };
 
-  const play = () => {
-    // Another tab may have saved since this screen loaded: play from that, never write this older copy over it.
-    const current = progress.epoch ? progress : latestGuest(progress);
-    if (!current.epoch) setNotice(saveGuest(current));
-    onPlay(current);
-  };
+  const guestButton = (
+    <button type="button" className="olympus-button" disabled={pending === "reservation"}
+      onClick={() => onPlay(guestProgress().progress)}>Play as guest</button>
+  );
   const label = progress.completed ? `Replay level ${progress.resumeLevel}`
     : progress.highestCompletedLevel > 0 ? `Continue — Level ${progress.resumeLevel}` : "Play — Level 1";
 
@@ -70,14 +69,16 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
     <div className="olympus-title olympus-name-prompt" onKeyDown={(event) => {
       if (event.key === "Escape") { event.stopPropagation(); if (!busy) onBack(); }
     }}>
-      <h1 className="olympus-guide-heading">{reserved ? "READY, PLAYER?" : "ENTER YOUR NAME"}</h1>
+      <h1 ref={heading} tabIndex={-1} className="olympus-guide-heading">{reserved ? "READY, PLAYER?" : "CHOOSE HOW TO PLAY"}</h1>
+      <p className="olympus-scores-note">Guest scores stay off the leaderboard. Guest progress is saved in this browser.</p>
       {reserved ? (
         <>
           <p className="olympus-player-name">{name}</p>
           <p>{progress.completed ? "All available levels complete." : `Level ${progress.resumeLevel} · ${levelInfo(progress.resumeLevel).name}`}</p>
           <p className="olympus-mission-brief">{missionInfo(progress.resumeLevel).briefing}</p>
           <div className="olympus-actions">
-            <button ref={playButton} type="button" className="olympus-button olympus-button-primary" onClick={play}>{label}</button>
+            <button ref={playButton} type="button" className="olympus-button olympus-button-primary" onClick={() => onPlay(progress)}>{label}</button>
+            {guestButton}
             <button type="button" className="olympus-button" onClick={onBack}>Back</button>
           </div>
           <p className="olympus-scores-note">{levelInfo(progress.resumeLevel).hint}</p>
@@ -89,19 +90,19 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
         <form className="olympus-name-form" onSubmit={reserve}>
           <p>Claim a unique name for the leaderboard.</p>
           <label htmlFor="olympus-player-name">Player name</label>
-          <input ref={input} id="olympus-player-name" value={name} onChange={(event) => setName(event.target.value)}
+          <input id="olympus-player-name" value={name} onChange={(event) => setName(event.target.value)}
             minLength={3} maxLength={16} pattern="[A-Za-z0-9][A-Za-z0-9_]{2,15}" required
             autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy}
             aria-describedby="olympus-name-help olympus-name-error" />
           <p id="olympus-name-help" className="olympus-scores-note">3–16 letters, numbers or underscores. Names are unique regardless of capital letters.</p>
           <div className="olympus-actions">
             <button type="submit" className="olympus-button olympus-button-primary" disabled={busy}>{busy ? "Connecting..." : "Reserve name"}</button>
+            {guestButton}
             <button type="button" className="olympus-button" onClick={onBack} disabled={busy}>Back</button>
           </div>
           <p id="olympus-name-error" role="status">{error}</p>
           {offline && <>
             <p className="olympus-mission-brief">{missionInfo(progress.resumeLevel).briefing}</p>
-            <button type="button" className="olympus-score-link" onClick={play}>{label} · guest</button>
             <MarbleBank progress={progress} onChange={setProgress} />
             {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={onPlay} />}
           </>}
