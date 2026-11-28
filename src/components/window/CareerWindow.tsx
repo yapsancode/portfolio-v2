@@ -1,34 +1,34 @@
 import { careerJourney, site } from "@/config/site";
 
-const PROMPT = "C:\\isyraf>";
-
 export default function CareerWindow() {
   return (
     <article className="terminal min-h-full p-3">
-      <p className="terminal-dim" aria-hidden="true">
-        {PROMPT} type career.txt
-      </p>
-      <h1 className="terminal-bright mt-2">Career Journey</h1>
-      <a
-        href={site.resumeUrl}
-        className="terminal-bright mt-1 mb-4 inline-block underline underline-offset-2 focus-visible:outline-1 focus-visible:outline-offset-2"
-      >
-        View résumé
-      </a>
-      <ol className="space-y-4">
-        {careerJourney.map(({ period, role, paragraphs }) => (
+      <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+        <h1 className="terminal-bright text-2xl">Career Journey</h1>
+        <a href={site.resumeUrl} className="text-base underline underline-offset-2 focus-visible:outline-1 focus-visible:outline-offset-2">
+          View résumé
+        </a>
+      </header>
+      <ol className="divide-y divide-green-950">
+        {careerJourney.map(({ period, role, note, paragraphs }, index) => (
           <li key={role}>
-            <p className="terminal-dim">{period}</p>
-            <h2 className="terminal-bright">{role}</h2>
-            {paragraphs.map((paragraph) => (
-              <p key={paragraph} className="mt-1">{paragraph}</p>
-            ))}
+            <details className="group" name="career-milestones" open={index === 0}>
+              <summary className="grid cursor-pointer grid-cols-[1em_1fr] items-baseline py-1.5 hover:bg-green-950/40 focus-visible:outline-1 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
+                <span aria-hidden="true" className="terminal-dim inline-block w-fit group-open:rotate-90">▸</span>
+                <span className="terminal-bright">{role}</span>
+                <span className="terminal-dim col-start-2 text-base leading-tight">
+                  {period}{note && ` · ${note}`}
+                </span>
+              </summary>
+              <div className="space-y-2 pb-2 pl-[1em] text-lg leading-tight">
+                {paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+            </details>
           </li>
         ))}
       </ol>
-      <p className="terminal-dim mt-4" aria-hidden="true">
-        {PROMPT} <span className="terminal-cursor" />
-      </p>
     </article>
   );
 }

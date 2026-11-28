@@ -571,14 +571,15 @@ export const projects: Project[] = [
 export const careerJourney = [
   {
     period: "Nov 2026 – present",
-    role: "Applied AI Engineer, RM Investment Bank",
+    role: "Applied AI Engineer · RM Investment Bank",
     paragraphs: [
-      "I joined RM Investment Bank in November. I’m learning how brokers work and how trades happen so I can build AI tools that fit the way people work at the bank.",
+      "I’m learning how brokers work and where AI can help with their day-to-day work.",
     ],
   },
   {
     period: "Aug 2026 – present",
-    role: "Co-founder, IIDev Studio",
+    role: "Co-founder · IIDev Studio",
+    note: "Studio behind KerjaKit",
     paragraphs: [
       "I co-founded IIDev Studio. We build business systems, web apps, AI tools, and automations. I built our own sales system to track enquiries, send Telegram alerts, and help us draft follow-ups. We review and send each message ourselves.",
       "The studio also runs KerjaKit, a web app that helps job seekers decide where to apply and tailor their résumés in English or Bahasa Melayu. It grew out of my personal open-source résumé tool. I started the web app in July 2026 and brought it under IIDev Studio when we registered in August.",
@@ -586,23 +587,23 @@ export const careerJourney = [
   },
   {
     period: "May – Jul 2026",
-    role: "Fullstack AI Developer Track, Gamuda AI Academy",
+    role: "Fullstack AI Developer Track · Gamuda AI Academy",
     paragraphs: [
       "My team built Baymax, a Chrome extension that highlights the next button to click when deploying on Google Cloud. I set up the shared codebase and helped teammates review each other’s changes. We took first place at Demo Day.",
     ],
   },
   {
     period: "Jan 2025 – Mar 2026",
-    role: "Associate Consultant, E-Outsource Asia",
+    role: "Associate Consultant · E-Outsource Asia",
     paragraphs: [
       "I helped a carmaker move its customs-clearance work into a Flutter web app. Our team replaced legacy SAP screens, and I designed the APIs and database that moved part of the workflow out of spreadsheets.",
     ],
   },
   {
     period: "2021 – 2024",
-    role: "Computer Science, Management & Science University",
+    role: "Computer Science · MSU",
     paragraphs: [
-      "I earned my bachelor’s degree in computer science at MSU, specialising in software engineering.",
+      "I earned my bachelor’s degree in computer science at Management & Science University, specialising in software engineering.",
     ],
   },
 ];
