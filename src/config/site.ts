@@ -73,17 +73,13 @@ export const site = {
     { label: "YouTube", url: "https://www.youtube.com/@isyrafafifi" },
   ],
 
-  /** Short, plain-language blurb for the About window. */
-  about: [
-    "I'm Isyraf. I build things.",
-    "Since November 2026, I'm an Applied AI Engineer at RM Investment Bank.",
-    "Before that, I helped a team build a logistics platform for a major carmaker.",
-    "I co-founded IIDev Studio, where we build business systems, web apps, AI tools, and automations. We also run KerjaKit, which grew out of a résumé tool I built for my own job search.",
-    "Some weeks I'm in Tokyo, finding things people here can't get.",
-    "Lately I've been learning what sits underneath the code. I don't trust what I don't understand.",
-    "This desktop wasn't necessary. I built it anyway.",
-    "If you have something worth building, you know where to find me.",
-  ],
+  about: {
+    intro: "I’m Isyraf. I live in Shah Alam, and I like knowing how things work. Lately that’s meant spending more time with Linux and figuring out what happens to my code after I deploy it.",
+    travel: "Some weeks I’m in Tokyo, looking for things people back home can’t get. If you open the",
+    photosLabel: "Photos",
+    photosDetail: "folder, you’ll also find my bike, a waterfall hike, and a late-night stop at a Japanese 7-Eleven.",
+    closing: "This desktop wasn’t necessary. I built it anyway.",
+  },
 
   /** The "System Properties" card on the General tab of the About window. */
   profile: {
@@ -92,19 +88,13 @@ export const site = {
       alt: "Isyraf sitting in a cafe, looking at his phone with a drink in his hand.",
     },
     specs: [
-      { label: "System", lines: ["Isyraf 98", "Inspired by Windows 98"] },
       {
         label: "Registered to",
-        lines: ["Isyraf Afifi", "Applied AI Engineer", "RM Investment Bank", "Shah Alam, Malaysia"],
+        lines: ["Isyraf Afifi", "Shah Alam, Malaysia"],
       },
       {
-        label: "Running",
-        lines: [
-          "TypeScript, Next.js, Flutter",
-          "Python, FastAPI, LangChain",
-          "GCP, Docker, Terraform",
-          "MCP servers, Cloudflare Workers",
-        ],
+        label: "Occupation",
+        lines: ["Applied AI Engineer", "RM Investment Bank"],
       },
     ],
   },

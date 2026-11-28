@@ -14,7 +14,7 @@ import GamesWindow from "./GamesWindow";
  * Adding a new window = one registry entry + one content component.
  * No changes needed in Desktop.tsx or Window.tsx.
  */
-export const windowRegistry: Record<WindowId, ComponentType> = {
+export const windowRegistry: Record<WindowId, ComponentType<{ onOpenWindow: (id: WindowId) => void }>> = {
   about: AboutWindow,
   work: WorkWindow,
   contact: ContactWindow,

@@ -343,7 +343,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           dispatch({ type: "RESIZE", id: win.id, x, y, width, height })
         }
       >
-        <Content />
+        <Content onOpenWindow={openWindow} />
       </Window>
     );
   };
