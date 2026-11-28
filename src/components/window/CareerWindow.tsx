@@ -1,13 +1,17 @@
-import { careerJourney, site } from "@/config/site";
+import { careerJourney, type WindowId } from "@/config/site";
 
-export default function CareerWindow() {
+export default function CareerWindow({ onOpenWindow }: { onOpenWindow: (id: WindowId) => void }) {
   return (
     <article className="terminal min-h-full p-3">
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
         <h1 className="terminal-bright text-2xl">Career Journey</h1>
-        <a href={site.resumeUrl} className="text-base underline underline-offset-2 focus-visible:outline-1 focus-visible:outline-offset-2">
+        <button
+          type="button"
+          onClick={() => onOpenWindow("resume")}
+          className="cursor-pointer text-base underline underline-offset-2 focus-visible:outline-1 focus-visible:outline-offset-2"
+        >
           View résumé
-        </a>
+        </button>
       </header>
       <ol className="divide-y divide-green-950">
         {careerJourney.map(({ period, role, note, paragraphs }, index) => (

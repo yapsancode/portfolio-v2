@@ -13,6 +13,7 @@ export type WindowId =
   | "work"
   | "contact"
   | "now"
+  | "resume"
   | "photos"
   | "music"
   | "olympus"
@@ -725,6 +726,14 @@ export const windowDefaults: Record<
     x: 170,
     y: 80,
   },
+  resume: {
+    title: "C:\\isyraf\\résumé.txt",
+    icon: "briefcase",
+    width: 550,
+    height: 500,
+    x: 210,
+    y: 100,
+  },
   photos: {
     title: "C:\\isyraf\\photos",
     icon: "folder",
@@ -759,4 +768,48 @@ export const windowDefaults: Record<
     x: 300,
     y: 140,
   },
+};
+
+export const resume = {
+  name: "Muhammad Isyraf Afifi Bin Ismail",
+  location: "Shah Alam, Selangor, Malaysia",
+  experience: [
+    {
+      title: site.role,
+      organisation: "RM Investment Bank",
+      period: "Nov 2026 – present",
+      detail: "Learning how brokers work and identifying where AI could help with day-to-day tasks.",
+    },
+    {
+      title: "Co-founder",
+      organisation: "IIDev Studio",
+      period: "Aug 2026 – present",
+      detail: "Build business systems, web apps, and AI tools. Built the studio’s sales system to track enquiries, alert the team on Telegram, and draft replies for review.",
+    },
+    {
+      title: "Associate Consultant, Software Developer",
+      organisation: "E-Outsource Asia (VISEO Asia)",
+      period: "Jan 2025 – Mar 2026",
+      detail: "Helped a carmaker replace legacy customs-clearance screens with a Flutter web app. Designed Laravel APIs and the MySQL data layer to move work out of spreadsheets.",
+    },
+  ],
+  projects: [
+    {
+      name: "KerjaKit",
+      detail: "Built IIDev Studio’s bilingual job-search app from a personal open-source résumé tool. Users can compare their experience with a job posting and tailor a résumé in English or Bahasa Melayu.",
+    },
+    {
+      name: "Baymax",
+      detail: "Led repository setup and tooling for a six-person team building a Chrome extension that guides developers through Google Cloud deployments. Won first place at Gamuda AI Academy’s Capstone Demo Day.",
+    },
+  ],
+  skills: [
+    { area: "Languages", tools: "TypeScript, Python, Dart, PHP, SQL" },
+    { area: "Web and AI", tools: "React, Next.js, Flutter, FastAPI, Laravel, LangChain" },
+    { area: "Infrastructure", tools: "Google Cloud Run, Cloudflare Workers, Docker, Terraform" },
+  ],
+  education: [
+    { title: "Fullstack AI Developer Track", organisation: "Gamuda AI Academy", period: "May – Jul 2026" },
+    { title: "Bachelor of Computer Science (Software Engineering)", organisation: "Management & Science University", period: "2021 – 2024" },
+  ],
 };
