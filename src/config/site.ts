@@ -61,7 +61,7 @@ export const site = {
   url: "https://www.isyraf-afifi.com",
   name: "Isyraf Afifi",
   shortName: "Isyraf",
-  role: "Software Engineer",
+  role: "Applied AI Engineer",
   tagline: "I build things.",
 
   email: "muhammadisyrafafifi@gmail.com",
@@ -75,8 +75,9 @@ export const site = {
   /** Short, plain-language blurb for the About window. */
   about: [
     "I'm Isyraf. I build things.",
-    "Software, mostly. A logistics platform for a major carmaker, built with a team. KerjaKit, which helps people decide which jobs are worth their time.",
-    "I run a small studio with a partner. We build websites for businesses that need to be found.",
+    "Since November 2026, I'm an Applied AI Engineer at RM Investment Bank.",
+    "Before that, I helped a team build a logistics platform for a major carmaker.",
+    "I co-founded IIDev Studio, where we build business systems, web apps, AI tools, and automations. We also run KerjaKit, which grew out of a résumé tool I built for my own job search.",
     "Some weeks I'm in Tokyo, finding things people here can't get.",
     "Lately I've been learning what sits underneath the code. I don't trust what I don't understand.",
     "This desktop wasn't necessary. I built it anyway.",
@@ -93,7 +94,7 @@ export const site = {
       { label: "System", lines: ["Isyraf 98", "Inspired by Windows 98"] },
       {
         label: "Registered to",
-        lines: ["Isyraf Afifi", "Software Engineer", "Shah Alam, Malaysia"],
+        lines: ["Isyraf Afifi", "Applied AI Engineer", "RM Investment Bank", "Shah Alam, Malaysia"],
       },
       {
         label: "Running",
@@ -121,15 +122,15 @@ export const site = {
   hireMe: {
     role: "Work with me",
     pitch:
-      "I find the real problem, build the thing properly, and see it through to real users. If that's what you need, let's talk.",
+      "Through IIDev Studio, I build custom web apps, internal tools, and automations. If your team spends hours copying information between tools or chasing the next step, I’d like to hear how the work happens today.",
     wins: [
       "Helped build a production Flutter Web logistics platform for a major carmaker, replacing its legacy SAP screens.",
-      "Built KerjaKit end to end: from an open-source résumé CLI to a paid AI product in English and Malay, with job matching and FPX payments.",
-      "Co-founded IIDev Studio. Delivered websites and SEO for Malaysian businesses, including a completed engagement for a 24-hour clinic. Now also building interactive 3D product sites and automation tools.",
+      "Built KerjaKit, the AI job-search app we run at IIDev Studio, with job matching in English and Bahasa Melayu and FPX payments.",
+      "Built the studio’s internal sales system to track enquiries, alert us on Telegram, and draft follow-ups for review.",
       "1st place, Gamuda AI Academy × Google Cloud demo day, with Baymax: an AI Chrome extension that guides people through Google Cloud. I owned the architecture and the Git workflow.",
     ],
     note: "Working toward the Google Cloud Associate Cloud Engineer cert, and going deeper into Linux, Docker and CI/CD.",
-    cta: "Roles, projects, collaborations: email me. The résumé is here if you need it.",
+    cta: "Freelance projects and collaborations: email me. The résumé is here if you need it.",
   },
 
   /** Copy for Olympus, the desktop asteroids game (olympus.exe). Drafts: rewrite freely. */
@@ -200,9 +201,9 @@ export const projects: Project[] = [
     name: "KerjaKit",
     year: "2026",
     summary:
-      "AI resume tailor that never invents. A live product with real users.",
+      "IIDev Studio’s AI web app for deciding where to apply and tailoring your résumé.",
     impact:
-      "Paste a job posting, compare it with your experience, and generate a tailored résumé and cover letter. KerjaKit checks AI output against your profile to catch unsupported claims. Job Radar finds and scores openings, an application tracker keeps the search organised, and FPX payments support the paid product. Available in English and Bahasa Melayu.",
+      "KerjaKit is an IIDev Studio product. It compares a job posting with your experience, shows where you’re a good match and where the gaps are, and helps you tailor a résumé in English or Bahasa Melayu.",
     story:
       "Started as an open-source CLI that tailored résumés — great, but it needed git, Claude Code, and LaTeX, so only technical people could use it. A Threads post hit 3,000 likes and people kept asking for a web version, so I built one.",
     stack: [
@@ -229,9 +230,9 @@ export const projects: Project[] = [
     name: "IIDev Studio",
     year: "2026 – now",
     summary:
-      "My studio's website, plus a sales system that Claude can work in.",
+      "The sales system we use for enquiries and follow-ups at IIDev Studio.",
     impact:
-      "The website and sales system for IIDev Studio, the web studio I co-founded. Enquiries and prospects live in one system on Cloudflare, with instant Telegram alerts, reply-rate tracking, and a rule check on every outreach draft. A Claude connector (an MCP server with 12 tools) lets Claude read enquiries, audit prospects, and save drafts. A person still sends every message.",
+      "I built the sales system we use at IIDev Studio. Website enquiries and prospects go into one place. A new enquiry triggers a Telegram alert, and we can use AI to draft a reply before we review and send it.",
     story:
       "I moved the sales pipeline here from Notion. The founder area is locked behind Cloudflare Access, every change made through Claude is marked \"via Claude\" in the record's timeline, and about 178 tests cover it.",
     stack: [
@@ -581,37 +582,42 @@ export const projects: Project[] = [
   },
 ];
 
-/** Current-focus items for the "What I'm doing" window. */
-export const now: { label: string; detail: string }[] = [
+export const careerJourney = [
   {
-    label: "Infrastructure fundamentals",
-    detail:
-      "Going deeper on Linux, networking, Docker, cloud infrastructure, and CI/CD so I understand more of the path from development to production.",
+    period: "Nov 2026 – present",
+    role: "Applied AI Engineer, RM Investment Bank",
+    paragraphs: [
+      "I joined RM Investment Bank in November. I’m learning how brokers work and how trades happen so I can build AI tools that fit the way people work at the bank.",
+    ],
   },
   {
-    label: "SocialOS",
-    detail:
-      "Building the foundations of a workspace for multiple brands: accounts, brand facts, and a future content workflow with human approval before publishing.",
+    period: "Aug 2026 – present",
+    role: "Co-founder, IIDev Studio",
+    paragraphs: [
+      "I co-founded IIDev Studio. We build business systems, web apps, AI tools, and automations. I built our own sales system to track enquiries, send Telegram alerts, and help us draft follow-ups. We review and send each message ourselves.",
+      "The studio also runs KerjaKit, a web app that helps job seekers decide where to apply and tailor their résumés in English or Bahasa Melayu. It grew out of my personal open-source résumé tool. I started the web app in July 2026 and brought it under IIDev Studio when we registered in August.",
+    ],
   },
   {
-    label: "AI agents",
-    detail:
-      "Deepening LLM-systems engineering: agent evaluation, retrieval, and tool use.",
+    period: "May – Jul 2026",
+    role: "Fullstack AI Developer Track, Gamuda AI Academy",
+    paragraphs: [
+      "My team built Baymax, a Chrome extension that highlights the next button to click when deploying on Google Cloud. I set up the shared codebase and helped teammates review each other’s changes. We took first place at Demo Day.",
+    ],
   },
   {
-    label: "Qalam — Jawi handwriting ML",
-    detail:
-      "Preparing a diagnostic to compare OCR models against human-checked Jawi text. The dataset and tutor are still planned; getting reliable labels comes first.",
+    period: "Jan 2025 – Mar 2026",
+    role: "Associate Consultant, E-Outsource Asia",
+    paragraphs: [
+      "I helped a carmaker move its customs-clearance work into a Flutter web app. Our team replaced legacy SAP screens, and I designed the APIs and database that moved part of the workflow out of spreadsheets.",
+    ],
   },
   {
-    label: "radar-distill",
-    detail:
-      "Exploring whether a smaller model can learn KerjaKit's job-fit judgements. Documenting the problem and evaluation plan before training.",
-  },
-  {
-    label: "KerjaKit",
-    detail:
-      "Growing KerjaKit beyond the build itself — getting it in front of real users, writing content, and learning the marketing side.",
+    period: "2021 – 2024",
+    role: "Computer Science, Management & Science University",
+    paragraphs: [
+      "I earned my bachelor’s degree in computer science at MSU, specialising in software engineering.",
+    ],
   },
 ];
 
@@ -687,7 +693,7 @@ export const desktopIcons: {
 }[] = [
   { id: "about", label: "About Me", opens: "about", icon: "person" },
   { id: "work", label: "My Work", opens: "work", icon: "briefcase" },
-  { id: "now", label: "What I'm doing", opens: "now", icon: "terminal" },
+  { id: "now", label: "Career Journey", opens: "now", icon: "terminal" },
   { id: "photos", label: "Photos", opens: "photos", icon: "folder" },
   { id: "contact", label: "Contact", opens: "contact", icon: "envelope" },
   { id: "hire-me", label: "Work with me", opens: "hire", icon: "smiley" },
@@ -736,7 +742,7 @@ export const windowDefaults: Record<
     y: 110,
   },
   now: {
-    title: "C:\\isyraf\\now.txt",
+    title: "C:\\isyraf\\career.txt",
     icon: "terminal",
     width: 520,
     height: 420,

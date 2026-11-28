@@ -3,7 +3,7 @@ import type { WindowId } from "@/config/site";
 import AboutWindow from "./AboutWindow";
 import WorkWindow from "./WorkWindow";
 import ContactWindow from "./ContactWindow";
-import NowWindow from "./NowWindow";
+import CareerWindow from "./CareerWindow";
 import HireWindow from "./HireWindow";
 import PhotosWindow from "./PhotosWindow";
 import MusicWindow from "./MusicWindow";
@@ -19,7 +19,7 @@ export const windowRegistry: Record<WindowId, ComponentType> = {
   about: AboutWindow,
   work: WorkWindow,
   contact: ContactWindow,
-  now: NowWindow,
+  now: CareerWindow,
   photos: PhotosWindow,
   hire: HireWindow,
   music: MusicWindow,

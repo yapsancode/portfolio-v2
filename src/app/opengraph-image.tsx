@@ -5,7 +5,7 @@ import { join } from "node:path";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt =
-  "Isyraf Afifi - Software Engineer in Malaysia";
+  "Isyraf Afifi - Applied AI Engineer in Malaysia";
 
 /* ------------------------------------------------------------------ */
 /* Deterministic star field (stable across builds)                     */
@@ -217,7 +217,7 @@ export default async function Image() {
               whiteSpace: "nowrap",
             }}
           >
-            Software Engineer
+            Applied AI Engineer
           </div>
           <div
             style={{
