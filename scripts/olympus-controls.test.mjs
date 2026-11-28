@@ -91,7 +91,7 @@ test("desktop thrust follows turns without sideways drift and respects the speed
   }
 });
 
-for (const [thrustFrames, minDrift, maxDrift, stopFrame] of [[15, 9.5, 10.5, 24], [60, 35, 40, 31]]) {
+for (const [thrustFrames, minDrift, maxDrift, stopFrame] of [[15, 15.5, 16.5, 38], [60, 59, 62, 47]]) {
   test(`desktop brakes along its previous velocity after ${thrustFrames} thrust frames`, () => {
     const world = makeWorld();
     for (let i = 0; i < thrustFrames; i++) step(world, { ...neutral, thrust: true }, 1 / 60);

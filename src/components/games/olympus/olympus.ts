@@ -233,7 +233,7 @@ export const TUNING = {
     radius: 10,
     turn: 5.4, // rad/s (~310°/s)
     thrust: 560, // px/s²
-    keyboardBrake: 12.5, // Desktop release decay in s⁻¹, about 37 px from full speed at 60 FPS.
+    keyboardBrake: 8, // Desktop release decay in s⁻¹, about 60 px from full speed at 60 FPS.
     maxSpeed: 520,
     safeTime: 2,
     respawnTime: 1.4,
