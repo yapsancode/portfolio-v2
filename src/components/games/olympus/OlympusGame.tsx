@@ -12,6 +12,7 @@ import { playSound, setSoundVolume, suspendSound, unlockSound } from "./sound";
 import { createDialogue, type DialogueEvent } from "./dialogue";
 import TouchJoystick from "./TouchJoystick";
 import FullscreenHelp from "./FullscreenHelp";
+import FlightSchoolIntro from "./FlightSchoolIntro";
 import { isPhoneTouchDevice, type StickVector } from "./touch-controls";
 import { enterGameFullscreen } from "./fullscreen";
 import { LESSON_DONE, nextLessonStep } from "./flight-school";
@@ -210,11 +211,13 @@ function EndScreen({
   ending,
   level,
   onReplay,
+  onStartOver,
   onExit,
 }: {
   ending: Ending;
   level: number;
   onReplay: (progress: Progress) => void;
+  onStartOver: (progress: Progress) => void;
   onExit: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -279,7 +282,7 @@ function EndScreen({
         {won && <p className="olympus-menu-hint">{level === LAST_LEVEL ? "All available levels complete! More powers are planned." : `Level ${level} complete · Next: ${levelInfo(level + 1).name}`}</p>}
         {won && level < LAST_LEVEL && <p className="olympus-mission-brief">Next mission: {missionInfo(level + 1).briefing}</p>}
         {ending.notice && <p role="status" className="olympus-menu-hint">{ending.notice}</p>}
-        {won && level === LAST_LEVEL && checkpoint && <StartOver progress={checkpoint} onReset={onReplay} />}
+        {won && level === LAST_LEVEL && checkpoint && <StartOver progress={checkpoint} onReset={onStartOver} />}
         {ending.submission && <ScoreStatus submission={ending.submission} onSaved={setCheckpoint} />}
         {checkpoint && <MarbleBank progress={checkpoint} onChange={setCheckpoint} />}
       </div>
@@ -375,11 +378,10 @@ export default function OlympusGame(props: OlympusGameProps) {
   const [paused, setPaused] = useState(false);
   const [preparing, setPreparing] = useState(true);
   const [ending, setEnding] = useState<Ending | null>(null);
+  const [restartProgress, setRestartProgress] = useState<Progress | null>(null);
   const [crashes, setCrashes] = useState<Crash[]>([]);
   const [speech, setSpeech] = useState<{ text: string; x: number; y: number } | null>(null);
-  // Flight School: only for players who have never cleared level 1, even before a Start Over.
-  const [lesson, setLesson] = useState(() =>
-    props.progress.resumeLevel === 1 && props.progress.resources.furthestLevel === 0 ? 0 : LESSON_DONE);
+  const [lesson, setLesson] = useState(() => props.progress.resumeLevel === 1 ? 0 : LESSON_DONE);
   const lessonRef = useRef(lesson);
   const [announce, setAnnounce] = useState(() =>
     lesson < LESSON_DONE ? `Olympus started. ${copy.flightSchool.title}. ${lessonTip(0, touchDevice)}` : "Olympus started.");
@@ -855,6 +857,14 @@ export default function OlympusGame(props: OlympusGameProps) {
     suspendSound();
   };
 
+  if (restartProgress) return (
+    <div className="olympus-paused" role="dialog" aria-modal="true" aria-label="Olympus Flight School" onKeyDown={trapMenuFocus}>
+      <div className="h-full w-full" style={{ maxWidth: windowDefaults.olympus.width, maxHeight: windowDefaults.olympus.height }}>
+        <FlightSchoolIntro touch={touch} onStart={() => props.onEnd(true, restartProgress)} />
+      </div>
+    </div>
+  );
+
   const statueAwake = hud.phase !== "play";
   const meter = statueAwake ? hud.statue : hud.anger / 100;
   // Keyboard: above the taskbar. Touch: under Pause in the HUD column, clear of the icons, joystick and FIRE.
@@ -998,6 +1008,7 @@ export default function OlympusGame(props: OlympusGameProps) {
           ending={ending}
           level={props.progress.resumeLevel}
           onReplay={(progress) => props.onEnd(true, progress)}
+          onStartOver={setRestartProgress}
           onExit={() => props.onEnd(false)}
         />
       )}

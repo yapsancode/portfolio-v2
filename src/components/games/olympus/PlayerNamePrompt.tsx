@@ -83,7 +83,7 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
           <p className="olympus-scores-note">{levelInfo(progress.resumeLevel).hint}</p>
           <p className="olympus-scores-note">Continue starts the level with {3 + progress.resources.upgrades.hull} lives. Your level and marble bank save to this player.</p>
           <MarbleBank progress={progress} onChange={setProgress} />
-          {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={setProgress} />}
+          {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={onPlay} />}
         </>
       ) : (
         <form className="olympus-name-form" onSubmit={reserve}>
@@ -103,7 +103,7 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
             <p className="olympus-mission-brief">{missionInfo(progress.resumeLevel).briefing}</p>
             <button type="button" className="olympus-score-link" onClick={play}>{label} · guest</button>
             <MarbleBank progress={progress} onChange={setProgress} />
-            {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={setProgress} />}
+            {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={onPlay} />}
           </>}
         </form>
       )}

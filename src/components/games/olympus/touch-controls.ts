@@ -1,8 +1,16 @@
 export type StickVector = { x: number; y: number };
 
+const TOUCH_QUERY = "(pointer: coarse)";
+
 /** Primary touch input identifies phones/tablets, not narrow desktop windows. */
 export function usesTouchControls(): boolean {
-  return window.matchMedia("(pointer: coarse)").matches;
+  return window.matchMedia(TOUCH_QUERY).matches;
+}
+
+export function subscribeToTouchControls(onChange: () => void) {
+  const media = window.matchMedia(TOUCH_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
 }
 
 /** `touch` is the fight's touch decision, so the answer cannot change mid-fight. */

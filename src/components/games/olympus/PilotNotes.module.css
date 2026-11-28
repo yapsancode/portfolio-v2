@@ -1,0 +1,122 @@
+.guide {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: #251c13;
+  background: #b3a18a;
+}
+
+.paper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: radial-gradient(ellipse at 50% 42%, #fff7e8bb, #f9e8ca55),
+    url("/images/olympus-guide/paper.webp") repeat #f4e2bb;
+  box-shadow: inset 0 0 0 1px #b6a07b, inset 0 0 26px #86562424;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 600;
+}
+
+.sheet {
+  flex: none;
+  width: min(100%, 1120px);
+  margin: auto;
+  padding: clamp(20px, 3.6cqw, 46px) clamp(14px, 4cqw, 54px);
+}
+
+.header { text-align: center; }
+.header h1 {
+  display: inline;
+  font: bold clamp(27px, 5.3cqw, 56px)/1.05 "Courier New", Courier, monospace;
+  letter-spacing: -.065em;
+  text-decoration: underline;
+  text-decoration-thickness: .06em;
+  text-underline-offset: .15em;
+}
+.header p {
+  max-width: 79ch;
+  margin: 1.25em auto 0;
+  font-size: clamp(14px, 2cqw, 21px);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2cqw, 26px);
+  margin-top: clamp(24px, 4.4cqw, 48px);
+  padding: 0;
+  list-style: none;
+}
+.print {
+  position: relative;
+  padding: clamp(4px, .8cqw, 9px);
+  background: #fff9eb;
+  box-shadow: 1px 2px 4px #50351850, inset 0 0 0 1px #e2d4bd;
+}
+.print img { display: block; width: 100%; height: auto; aspect-ratio: 1.85; object-fit: cover; }
+.print::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 34%;
+  height: clamp(9px, 1.6cqw, 18px);
+  background: linear-gradient(95deg, #e7cf92b3, #f5e1abba, #d6bb81a6);
+  box-shadow: 0 1px 1px #7a623735;
+  transform: translate(-50%, -46%) rotate(-3deg);
+}
+.notes li:nth-child(2) .print::after { transform: translate(-50%, -46%) rotate(1deg); }
+.notes h2 {
+  margin: .6em 0 .45em;
+  font-size: clamp(17px, 2.9cqw, 31px);
+  line-height: 1.17;
+  letter-spacing: -.075em;
+}
+.notes h2 span {
+  text-decoration: underline #b23327;
+  text-decoration-thickness: .095em;
+  text-underline-offset: .16em;
+}
+.notes p { font-size: clamp(14px, 1.9cqw, 20px); line-height: 1.35; text-wrap: pretty; }
+
+.footer {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 2px solid white;
+  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+  background: var(--color-win-face, silver);
+}
+.footer button {
+  min-height: 44px;
+  min-width: 72px;
+  padding: 4px 16px;
+  background-color: var(--color-win-face, silver);
+  font: 22px/1 var(--font-pixel);
+  color: #161410;
+  cursor: pointer;
+}
+.footer .play { min-width: 38%; background: #ffd800; }
+.footer button:active { transform: translateY(1px); }
+.footer button:focus-visible, .paper:focus-visible { outline: 2px dotted #432d17; outline-offset: -4px; }
+
+@container (max-width: 435px) {
+  .sheet { max-width: 390px; padding: 24px 22px; }
+  .notes { grid-template-columns: 1fr; gap: 26px; }
+  .notes h2 { font-size: 21px; }
+  .notes p { font-size: 16px; }
+  .print { padding: 7px; }
+}
+@media (pointer: coarse) {
+  .sheet { padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+  .footer { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+}
