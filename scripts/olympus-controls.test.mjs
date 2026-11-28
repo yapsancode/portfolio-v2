@@ -41,15 +41,26 @@ test("steers in all four directions and scales speed with joystick travel", () =
   assert.ok(Math.abs(half.ship.vx - TUNING.joystick.maxSpeed / 2) < 1);
 });
 
-test("release brakes to rest in 0.3 seconds with under 20px drift", () => {
-  const world = makeWorld();
-  advance(world, { x: 1, y: 0 });
-  const startX = world.ship.x;
-  advance(world, { x: 0, y: 0 }, 18);
-  assert.equal(world.ship.vx, 0);
-  assert.ok(world.ship.x - startX < 20);
-  assert.equal(world.ship.thrusting, false);
-});
+for (const [control, phoneMode, touch, drift, stopFrame] of [
+  ["tablet joystick", false, true, 13.508, 17],
+  ["phone joystick", true, true, 10.118, 16],
+  ["phone keyboard", true, false, 10.118, 16],
+]) {
+  test(`${control} retains its full-speed release distance and braking time`, () => {
+    const world = makeWorld();
+    world.phoneMode = phoneMode;
+    const joystick = touch ? { x: 0, y: -1 } : undefined;
+    for (let i = 0; i < 60; i++) step(world, { ...neutral, thrust: !touch, joystick }, 1 / 60);
+    const startY = world.ship.y;
+    const release = touch ? { x: 0, y: 0 } : undefined;
+    advance(world, release, stopFrame - 1);
+    assert.ok(world.ship.vy < 0);
+    advance(world, release, 1);
+    assert.equal(world.ship.vy, 0);
+    assert.ok(Math.abs(startY - world.ship.y - drift) < 0.001);
+    assert.equal(world.ship.thrusting, false);
+  });
+}
 
 test("reversing changes direction quickly; firing at rest creates no touch drift", () => {
   const world = makeWorld();
@@ -80,10 +91,29 @@ test("desktop thrust follows turns without sideways drift and respects the speed
   }
 });
 
-test("desktop release stops immediately; turning and firing at rest cannot move the ship", () => {
+for (const [thrustFrames, minDrift, maxDrift, stopFrame] of [[15, 9.5, 10.5, 24], [60, 35, 40, 31]]) {
+  test(`desktop brakes along its previous velocity after ${thrustFrames} thrust frames`, () => {
+    const world = makeWorld();
+    for (let i = 0; i < thrustFrames; i++) step(world, { ...neutral, thrust: true }, 1 / 60);
+    const { x, y, angle } = world.ship;
+    for (let frame = 1; frame <= stopFrame; frame++) {
+      const previousVy = world.ship.vy;
+      const events = step(world, { ...neutral, right: true, fire: true }, 1 / 60);
+      if (frame === 1) assert.ok(events.some(event => event.type === "shot"));
+      assert.equal(world.ship.thrusting, false);
+      assert.equal(world.ship.x, x);
+      assert.ok(world.ship.vy > previousVy);
+      if (frame < stopFrame) assert.ok(world.ship.vy < 0);
+    }
+    assert.equal(world.ship.vy, 0);
+    assert.ok(world.ship.angle > angle);
+    assert.ok(y - world.ship.y > minDrift && y - world.ship.y < maxDrift);
+  });
+}
+
+test("desktop can turn and fire at rest until thrust resumes", () => {
   const world = makeWorld();
-  for (let i = 0; i < 60; i++) step(world, { ...neutral, thrust: true }, 1 / 60);
-  const { x, y } = world.ship;
+  const { x, y, angle } = world.ship;
   for (let i = 0; i < 30; i++) {
     step(world, { ...neutral, right: true, fire: true }, 1 / 60);
     assert.equal(world.ship.vx, 0);
@@ -93,6 +123,7 @@ test("desktop release stops immediately; turning and firing at rest cannot move 
     assert.equal(world.ship.thrusting, false);
   }
   assert.ok(world.bullets.length > 0);
+  assert.ok(world.ship.angle > angle);
   step(world, { ...neutral, thrust: true }, 1 / 60);
   assert.ok(Math.hypot(world.ship.x - x, world.ship.y - y) > 0);
   assert.ok(Math.hypot(world.ship.vx, world.ship.vy) < TUNING.ship.maxSpeed);

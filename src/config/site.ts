@@ -144,33 +144,17 @@ export const site = {
     },
     guide: {
       label: "Story & how to play",
-      title: "Welcome to Olympus",
-      storyTitle: "The desktop has a guardian",
-      story: "Earth needs resources to rebuild its cities and orbital stations. Inside Isyraf 98, your pointer becomes a tiny salvage battleship, sent to Olympus to gather its precious marble. Shatter drifting fragments to collect resources for home. But the marble belongs to an ancient guardian with an enormous ego. Every piece you take wakes its anger, and each encounter reveals another power. Fill Earth's supply ships, survive the guardian, and bank your marble. Every ten cleared levels unlocks a chance to spend it on a ship upgrade.",
-      missionTitle: "Your mission",
+      title: "Notes from the last pilot",
+      story: "Earth needs marble. They called this a routine pickup. Ask them why they needed a second pilot.",
       steps: [
-        { title: "Gather resources for Earth", text: "Shoot marble fragments to collect marble automatically. Desktop icons and windows grant salvage bonuses converted to marble and provoke the guardian. Watch the ANGER meter rise." },
-        { title: "Take on the guardian", text: "When the statue wakes, shoot the marble still attached to it to drain its health. Each level brings a different power: watch its warning and use the gaps. Orange marble is too hot to break; pale fragments with blue edges can be shot." },
-        { title: "Bring Olympus down", text: "Start with three lives and destroy the statue before you lose them all. Finish an attempt to bank your marble, even if you lose. Wins save your next level. Leaving early does not bank that attempt." },
+        { title: "Collect marble", text: "Shoot loose fragments. Cargo collects itself.", image: "marble", alt: "A loose marble fragment circled in red near the pointer ship." },
+        { title: "Watch ANGER", text: "When the meter fills, the wallpaper wakes.", image: "anger", alt: "The green ANGER meter in the game's score panel." },
+        { title: "Aim at the statue", text: "Hit its body to wear down its health.", image: "statue", alt: "A red arrow points to the statue's shoulder." },
       ],
-      resourceTip: "Bank marble for ship refits after levels 10, 20, 30 and beyond. Each milestone unlocks one upgrade choice: an extra life, faster firing, or longer protection after a hit. Only levels 1–6 are playable today; save up for the level 10 expansion. Start Over keeps your bank and upgrades.",
-      controlsTitle: "Your controls",
-      touch: [
-        { title: "Steer", text: "Drag the left joystick toward the direction you want to go. Push farther to move faster; release to brake." },
-        { title: "Fire", text: "Hold FIRE with your other thumb to keep shooting. Shots follow the direction your pointer faces." },
-        { title: "Pause or leave", text: "Tap Pause, then Resume or Exit to desktop. Rotate your phone or tablet to landscape to play." },
-      ],
-      keyboard: [
-        { title: "Steer", text: "Use ← and → to turn. Hold ↑ to move in the direction you face. Release ↑ to stop immediately." },
-        { title: "Fire", text: "Hold Space to keep shooting in the direction your pointer faces. You can turn, thrust, and fire together." },
-        { title: "Pause or leave", text: "Press P or Esc to open the pause menu, then choose Resume or Exit to desktop." },
-      ],
-      tip: "A blinking pointer is briefly protected after a hit. Keep moving when the blinking stops!",
-      reassurance: "Everything on the desktop comes back when you exit the game.",
       back: "Back",
       play: "Play Olympus",
     },
-    /** Level 1 tips for players who never cleared it: [keyboard, touch], or one text for both. */
+    /** Level 1 tips: [keyboard, touch], or one text for both. */
     flightSchool: {
       title: "Flight School",
       skip: "Skip",
@@ -796,7 +780,7 @@ export const windowDefaults: Record<
   olympus: {
     title: "C:\\isyraf\\games\\olympus.exe",
     icon: "olympus",
-    width: 480,
+    width: 800,
     height: 600,
     x: 300,
     y: 140,

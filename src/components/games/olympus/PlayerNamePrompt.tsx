@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { guestProgress, latestGuest, leaderboardRequest, saveGuest } from "@/lib/games/olympus/client";
 import { levelInfo, parseProgress, progressAt, type Progress } from "@/lib/games/olympus/levels";
 import StartOver from "./StartOver";
@@ -9,7 +9,7 @@ import { missionInfo } from "@/lib/games/olympus/missions";
 import MarbleBank from "./MarbleBank";
 
 export default function PlayerNamePrompt({ onPlay, onBack }: {
-  onPlay: (event: MouseEvent<HTMLButtonElement>, progress: Progress) => void;
+  onPlay: (progress: Progress) => void;
   onBack: () => void;
 }) {
   const [progress, setProgress] = useState<Progress>(progressAt);
@@ -57,11 +57,11 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
     } finally { setBusy(false); }
   };
 
-  const play = (event: MouseEvent<HTMLButtonElement>) => {
+  const play = () => {
     // Another tab may have saved since this screen loaded: play from that, never write this older copy over it.
     const current = progress.epoch ? progress : latestGuest(progress);
     if (!current.epoch) setNotice(saveGuest(current));
-    onPlay(event, current);
+    onPlay(current);
   };
   const label = progress.completed ? `Replay level ${progress.resumeLevel}`
     : progress.highestCompletedLevel > 0 ? `Continue — Level ${progress.resumeLevel}` : "Play — Level 1";
@@ -77,14 +77,13 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
           <p>{progress.completed ? "All available levels complete." : `Level ${progress.resumeLevel} · ${levelInfo(progress.resumeLevel).name}`}</p>
           <p className="olympus-mission-brief">{missionInfo(progress.resumeLevel).briefing}</p>
           <div className="olympus-actions">
-            {/* A fresh click keeps fullscreen and sound inside a user gesture. */}
             <button ref={playButton} type="button" className="olympus-button olympus-button-primary" onClick={play}>{label}</button>
             <button type="button" className="olympus-button" onClick={onBack}>Back</button>
           </div>
           <p className="olympus-scores-note">{levelInfo(progress.resumeLevel).hint}</p>
           <p className="olympus-scores-note">Continue starts the level with {3 + progress.resources.upgrades.hull} lives. Your level and marble bank save to this player.</p>
           <MarbleBank progress={progress} onChange={setProgress} />
-          {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={setProgress} />}
+          {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={onPlay} />}
         </>
       ) : (
         <form className="olympus-name-form" onSubmit={reserve}>
@@ -104,7 +103,7 @@ export default function PlayerNamePrompt({ onPlay, onBack }: {
             <p className="olympus-mission-brief">{missionInfo(progress.resumeLevel).briefing}</p>
             <button type="button" className="olympus-score-link" onClick={play}>{label} · guest</button>
             <MarbleBank progress={progress} onChange={setProgress} />
-            {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={setProgress} />}
+            {progress.highestCompletedLevel > 0 && <StartOver progress={progress} onReset={onPlay} />}
           </>}
         </form>
       )}

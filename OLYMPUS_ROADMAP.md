@@ -41,7 +41,7 @@ This is the active plan. **Latest decision, 16 November 2026: difficulty rises w
 
 ## Flight School (level 1 tutorial)
 
-**Status: implemented 17 November 2026. Human playtesting is still open.** Flight School replaces the single level 1 key hint with four short tips, shown one at a time while the player flies. There is no new screen, no new level, and no change to the rules.
+**Status: implemented 17 November 2026. Human playtesting is still open.** The illustrated Flight School appears before launch. During level 1, four short tips appear one at a time while the player flies.
 
 | Step | Keyboard / touch tip | Ends when |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ This is the active plan. **Latest decision, 16 November 2026: difficulty rises w
 | 3 Objective | “Break the desktop to fill the ANGER meter and wake the statue.” | the statue wakes |
 | 4 Boss | “Shoot the statue until its health is zero. Move when you see a warning.” | the first hit on the statue |
 
-- **Who sees it:** players on level 1 who have never cleared it: `resumeLevel` is 1 and the marble bank’s highest-ever cleared level (`resources.furthestLevel`) is 0. A player who cleared level 1 and then chose Start Over does not see it again. No database column or API change.
+- Players see the in-game tips on every level 1 attempt, including after Start Over. Confirming Start Over opens the illustrated Flight School before the new attempt begins.
 - A boss event skips a stale tip, so a tip about flying never stays up during the fight. Early hits before the first steer do not skip the flying tip.
 - **Skip** ends the lesson for that attempt. Nothing is stored: the lesson returns on the next level 1 attempt until level 1 is cleared.
 - On keyboards the tip sits above the taskbar, where the old hint was. On touch it sits under Pause in the HUD column, clear of the desktop icons, the joystick and FIRE. Each new tip is also read out through the screen-reader status line; when the statue wakes, the level hint is read first and the tip after it.

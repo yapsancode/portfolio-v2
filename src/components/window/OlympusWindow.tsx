@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { LEVELS, type Progress } from "@/lib/games/olympus/levels";
-import type { MouseEvent } from "react";
+import { useState, useSyncExternalStore } from "react";
+import type { Progress } from "@/lib/games/olympus/levels";
 import { site } from "@/config/site";
 import { loadBest, useGame } from "@/components/games/olympus/GameContext";
-import { usesTouchControls } from "@/components/games/olympus/touch-controls";
+import { subscribeToTouchControls, usesTouchControls } from "@/components/games/olympus/touch-controls";
 import FullscreenHelp from "@/components/games/olympus/FullscreenHelp";
-import { missionInfo } from "@/lib/games/olympus/missions";
+import PilotNotes from "@/components/games/olympus/PilotNotes";
 import HighScores from "@/components/games/olympus/HighScores";
 import PlayerNamePrompt from "@/components/games/olympus/PlayerNamePrompt";
+import FlightSchoolIntro from "@/components/games/olympus/FlightSchoolIntro";
 
 const copy = site.olympus.title;
 const guide = site.olympus.guide;
@@ -27,22 +27,19 @@ export default function OlympusWindow() {
   const { start, close } = useGame();
   const [best] = useState(() => loadBest());
   // Same test the game uses to show its on-screen buttons.
-  const [touch] = useState(usesTouchControls);
+  const touch = useSyncExternalStore(subscribeToTouchControls, usesTouchControls, () => false);
   const [showGuide, setShowGuide] = useState(false);
   const [showScores, setShowScores] = useState(false);
   const [showName, setShowName] = useState(false);
-  const guideHeading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (showGuide) guideHeading.current?.focus();
-  }, [showGuide]);
-
-  // A mouse click spawns the ship where the pointer is; Enter starts it in the middle.
-  const play = (e: MouseEvent<HTMLButtonElement>, progress: Progress) =>
-    start(e.detail === 0 ? null : { x: e.clientX, y: e.clientY }, progress);
+  const [selectedProgress, setSelectedProgress] = useState<Progress | null>(null);
   const onStart = () => setShowName(true);
 
-  if (showName) return <PlayerNamePrompt onPlay={play} onBack={() => setShowName(false)} />;
+  if (selectedProgress) return (
+    <FlightSchoolIntro touch={touch} onStart={(event) =>
+      start(event.detail === 0 ? null : { x: event.clientX, y: event.clientY }, selectedProgress)
+    } />
+  );
+  if (showName) return <PlayerNamePrompt onPlay={setSelectedProgress} onBack={() => setShowName(false)} />;
   if (showScores) return (
     <div className="olympus-title olympus-scores-screen" onKeyDown={(event) => {
       if (event.key === "Escape") { event.stopPropagation(); setShowScores(false); }
@@ -52,50 +49,7 @@ export default function OlympusWindow() {
     </div>
   );
 
-  if (showGuide) return (
-    <div className="olympus-title olympus-guide" onKeyDown={(e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setShowGuide(false);
-      }
-    }}>
-      <h1 ref={guideHeading} tabIndex={-1} className="olympus-guide-heading">{guide.title}</h1>
-      <div className="olympus-guide-content" tabIndex={0} role="region" aria-label="Olympus story and instructions">
-        <section className="olympus-guide-story">
-          <h2>{guide.storyTitle}</h2>
-          <p>{guide.story}</p>
-        </section>
-        <div className="olympus-guide-columns">
-          <section>
-            <h2>{guide.missionTitle}</h2>
-            <ol>
-              {guide.steps.map((step) => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}
-            </ol>
-          </section>
-          <section>
-            <h2>{guide.controlsTitle}</h2>
-            <dl>
-              {(touch ? guide.touch : guide.keyboard).map((control) => (
-                <div key={control.title}><dt>{control.title}</dt><dd>{control.text}</dd></div>
-              ))}
-            </dl>
-            <p className="olympus-guide-tip">{guide.tip}</p>
-          </section>
-        </div>
-        <section>
-          <h2>Six encounters, six missions</h2>
-          <ol>{LEVELS.map((level) => <li key={level.id}><h3>Level {level.id} · {level.name}</h3><p>{missionInfo(level.id).briefing}</p><p>{level.hint}</p></li>)}</ol>
-          <p>Each level reveals a different guardian power, with its own patterns and challenge. Continue restarts your saved level; Start Over resets the campaign and keeps your marble bank, upgrades and best haul.</p>
-        </section>
-        <section><h2>Marble bank & ship upgrades</h2><p>{guide.resourceTip}</p></section>
-        <p className="olympus-guide-reassurance">{guide.reassurance}</p>
-      </div>
-      <div className="olympus-actions olympus-guide-actions">
-        <button type="button" className="olympus-button" onClick={() => setShowGuide(false)}>{guide.back}</button>
-        <button type="button" className="olympus-button olympus-button-primary" onClick={onStart}>{guide.play}</button>
-      </div>
-    </div>
-  );
+  if (showGuide) return <PilotNotes onBack={() => setShowGuide(false)} onPlay={onStart} />;
 
   return (
     <div className="olympus-title">
