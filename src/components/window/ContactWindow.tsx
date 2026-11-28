@@ -54,6 +54,10 @@ export default function ContactWindow() {
         </button>
       </div>
 
+      <p className="mb-2 shrink-0 px-1 text-sm leading-relaxed">
+        {site.contactInvitation}
+      </p>
+
       {/* Message header */}
       <div className="mb-1 grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1">
         <span className="font-pixel text-base">To:</span>

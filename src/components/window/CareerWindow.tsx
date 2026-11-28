@@ -1,4 +1,4 @@
-import { careerJourney } from "@/config/site";
+import { careerJourney, site } from "@/config/site";
 
 const PROMPT = "C:\\isyraf>";
 
@@ -8,7 +8,13 @@ export default function CareerWindow() {
       <p className="terminal-dim" aria-hidden="true">
         {PROMPT} type career.txt
       </p>
-      <h1 className="terminal-bright mt-2 mb-4">Career Journey</h1>
+      <h1 className="terminal-bright mt-2">Career Journey</h1>
+      <a
+        href={site.resumeUrl}
+        className="terminal-bright mt-1 mb-4 inline-block underline underline-offset-2 focus-visible:outline-1 focus-visible:outline-offset-2"
+      >
+        View résumé
+      </a>
       <ol className="space-y-4">
         {careerJourney.map(({ period, role, paragraphs }) => (
           <li key={role}>

@@ -4,7 +4,6 @@ import AboutWindow from "./AboutWindow";
 import WorkWindow from "./WorkWindow";
 import ContactWindow from "./ContactWindow";
 import CareerWindow from "./CareerWindow";
-import HireWindow from "./HireWindow";
 import PhotosWindow from "./PhotosWindow";
 import MusicWindow from "./MusicWindow";
 import OlympusWindow from "./OlympusWindow";
@@ -21,7 +20,6 @@ export const windowRegistry: Record<WindowId, ComponentType> = {
   contact: ContactWindow,
   now: CareerWindow,
   photos: PhotosWindow,
-  hire: HireWindow,
   music: MusicWindow,
   olympus: OlympusWindow,
   games: GamesWindow,

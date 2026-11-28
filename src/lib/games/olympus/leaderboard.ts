@@ -55,7 +55,7 @@ export function parseResult(value: Record<string, unknown>): LevelResult {
  */
 export const HAUL = {
   guardianHp: 38, powersHp: 48, hitScore: 100, crumbleScore: 5_000,
-  windows: 9, windowHp: 14, windowHitScore: 50, windowCrashScore: 500, icons: 7, iconScore: 150,
+  windows: 8, windowHp: 14, windowHitScore: 50, windowCrashScore: 500, icons: 6, iconScore: 150,
   /** The most one repeatable shot earns (the smallest rock). */
   shotScore: 100,
   /** Fire interval with a fully upgraded blaster. */

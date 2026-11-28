@@ -14,12 +14,11 @@ export type WindowId =
   | "contact"
   | "now"
   | "photos"
-  | "hire"
   | "music"
   | "olympus"
   | "games";
 
-export type DesktopIconId = WindowId | "hire-me";
+export type DesktopIconId = WindowId;
 
 export type Project = {
   /** Short id — the "file name" in the Work folder and its address bar. */
@@ -65,6 +64,8 @@ export const site = {
   tagline: "I build things.",
 
   email: "muhammadisyrafafifi@gmail.com",
+  contactInvitation:
+    "Have a project in mind? Through IIDev Studio, I build web apps, internal tools, and automations. Tell me what your team does by hand today and what you’d like to make easier.",
   resumeUrl: "/Muhammad-Isyraf-Resume.pdf",
   socials: [
     { label: "GitHub", url: "https://github.com/yapsancode" },
@@ -116,21 +117,6 @@ export const site = {
   inspiration: {
     label: "OS-on-the-web inspiration: zach.dev",
     url: "https://www.zach.dev/",
-  },
-
-  /** Copy for the dedicated "Work with me" window. */
-  hireMe: {
-    role: "Work with me",
-    pitch:
-      "Through IIDev Studio, I build custom web apps, internal tools, and automations. If your team spends hours copying information between tools or chasing the next step, I’d like to hear how the work happens today.",
-    wins: [
-      "Helped build a production Flutter Web logistics platform for a major carmaker, replacing its legacy SAP screens.",
-      "Built KerjaKit, the AI job-search app we run at IIDev Studio, with job matching in English and Bahasa Melayu and FPX payments.",
-      "Built the studio’s internal sales system to track enquiries, alert us on Telegram, and draft follow-ups for review.",
-      "1st place, Gamuda AI Academy × Google Cloud demo day, with Baymax: an AI Chrome extension that guides people through Google Cloud. I owned the architecture and the Git workflow.",
-    ],
-    note: "Working toward the Google Cloud Associate Cloud Engineer cert, and going deeper into Linux, Docker and CI/CD.",
-    cta: "Freelance projects and collaborations: email me. The résumé is here if you need it.",
   },
 
   /** Copy for Olympus, the desktop asteroids game (olympus.exe). Drafts: rewrite freely. */
@@ -696,7 +682,6 @@ export const desktopIcons: {
   { id: "now", label: "Career Journey", opens: "now", icon: "terminal" },
   { id: "photos", label: "Photos", opens: "photos", icon: "folder" },
   { id: "contact", label: "Contact", opens: "contact", icon: "envelope" },
-  { id: "hire-me", label: "Work with me", opens: "hire", icon: "smiley" },
   { id: "games", label: "Games", opens: "games", icon: "folder" },
 ];
 
@@ -756,14 +741,6 @@ export const windowDefaults: Record<
     height: 460,
     x: 220,
     y: 70,
-  },
-  hire: {
-    title: "C:\\isyraf\\work-with-me.txt",
-    icon: "smiley",
-    width: 520,
-    height: 440,
-    x: 230,
-    y: 120,
   },
   // Opened from the taskbar tray and the Start menu; it has no desktop icon.
   music: {
