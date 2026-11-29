@@ -19,9 +19,9 @@ export const viewport: Viewport = {
 };
 
 const pageTitle =
-  "Isyraf Afifi - Software Engineer in Malaysia";
+  "Isyraf Afifi - Applied AI Engineer in Malaysia";
 const pageDescription =
-  "Isyraf Afifi is a software engineer in Shah Alam, Malaysia. Builder of KerjaKit and co-founder of IIDev Studio. This is his personal corner of the internet.";
+  "Isyraf Afifi is an Applied AI Engineer in Malaysia and co-founder of IIDev Studio, the software studio behind KerjaKit.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -68,7 +68,8 @@ const personJsonLd = {
   name: site.name,
   url: siteUrl,
   email: site.email,
-  jobTitle: "Software Engineer",
+  jobTitle: site.role,
+  worksFor: { "@type": "Organization", name: "RM Investment Bank" },
   alumniOf: [
     { "@type": "Organization", name: "Yayasan Gamuda x Google Cloud" },
     {

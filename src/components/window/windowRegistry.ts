@@ -3,8 +3,8 @@ import type { WindowId } from "@/config/site";
 import AboutWindow from "./AboutWindow";
 import WorkWindow from "./WorkWindow";
 import ContactWindow from "./ContactWindow";
-import NowWindow from "./NowWindow";
-import HireWindow from "./HireWindow";
+import CareerWindow from "./CareerWindow";
+import ResumeWindow from "./ResumeWindow";
 import PhotosWindow from "./PhotosWindow";
 import MusicWindow from "./MusicWindow";
 import OlympusWindow from "./OlympusWindow";
@@ -15,13 +15,13 @@ import GamesWindow from "./GamesWindow";
  * Adding a new window = one registry entry + one content component.
  * No changes needed in Desktop.tsx or Window.tsx.
  */
-export const windowRegistry: Record<WindowId, ComponentType> = {
+export const windowRegistry: Record<WindowId, ComponentType<{ onOpenWindow: (id: WindowId) => void }>> = {
   about: AboutWindow,
   work: WorkWindow,
   contact: ContactWindow,
-  now: NowWindow,
+  now: CareerWindow,
+  resume: ResumeWindow,
   photos: PhotosWindow,
-  hire: HireWindow,
   music: MusicWindow,
   olympus: OlympusWindow,
   games: GamesWindow,

@@ -216,7 +216,7 @@ body {
 }
 
 /* ------------------------------------------------------------------ */
-/* Terminal (the "What I'm doing" window)                              */
+/* Career Journey terminal                                             */
 /* ------------------------------------------------------------------ */
 
 .terminal {
@@ -1379,7 +1379,7 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   border: 1px dotted #fff;
 }
 
-/* Short laptop screens: tighter spacing (same icon size), so all seven icons
+/* Short laptop screens: tighter spacing (same icon size), so all icons
    still fit in one column and the About window doesn't cover a second one. */
 @media (max-height: 700px) {
   .desktop-icon {

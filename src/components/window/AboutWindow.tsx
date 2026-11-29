@@ -3,11 +3,11 @@
 import Image from "next/image";
 import { useState } from "react";
 import type { KeyboardEvent } from "react";
-import { site } from "@/config/site";
+import { site, type WindowId } from "@/config/site";
 
 const TABS = [
   { id: "general", label: "General" },
-  { id: "readme", label: "Read me" },
+  { id: "readme", label: "Readme.txt" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -45,19 +45,23 @@ function General() {
 }
 
 /** The longer story, shown like a text file. */
-function ReadMe() {
+function ReadMe({ onOpenPhotos }: { onOpenPhotos: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col p-2">
       <article className="bevel-in win-scroll min-h-0 flex-1 overflow-auto bg-white p-3 leading-relaxed">
-        <p className="mb-3 text-sm text-neutral-600">
-          {site.role} — {site.tagline}
+        <p className="mb-3">{site.about.intro}</p>
+        <p className="mb-3">
+          {site.about.travel}{" "}
+          <button
+            type="button"
+            onClick={onOpenPhotos}
+            className="cursor-pointer text-win-navy underline focus-visible:outline-1 focus-visible:outline-offset-2"
+          >
+            {site.about.photosLabel}
+          </button>{" "}
+          {site.about.photosDetail}
         </p>
-        {site.about.map((paragraph) => (
-          <p key={paragraph.slice(0, 24)} className="mb-3">
-            {paragraph}
-          </p>
-        ))}
-        <p className="mt-2 text-xs text-neutral-500">music: {site.music}</p>
+        <p className="mb-3">{site.about.closing}</p>
         <p className="mt-2 border-t border-win-shadow pt-2 text-xs text-neutral-600">
           {site.inspiration.label}{" "}
           <a
@@ -74,7 +78,7 @@ function ReadMe() {
   );
 }
 
-export default function AboutWindow() {
+export default function AboutWindow({ onOpenWindow }: { onOpenWindow: (id: WindowId) => void }) {
   const [tab, setTab] = useState<TabId>("general");
 
   // Left / Right arrows move between tabs, like a real property sheet.
@@ -121,7 +125,7 @@ export default function AboutWindow() {
         aria-labelledby={`about-tab-${tab}`}
         className="bevel-out flex min-h-0 flex-1 flex-col bg-win-face"
       >
-        {tab === "general" ? <General /> : <ReadMe />}
+        {tab === "general" ? <General /> : <ReadMe onOpenPhotos={() => onOpenWindow("photos")} />}
       </div>
     </div>
   );

@@ -13,13 +13,13 @@ export type WindowId =
   | "work"
   | "contact"
   | "now"
+  | "resume"
   | "photos"
-  | "hire"
   | "music"
   | "olympus"
   | "games";
 
-export type DesktopIconId = WindowId | "hire-me";
+export type DesktopIconId = WindowId;
 
 export type Project = {
   /** Short id — the "file name" in the Work folder and its address bar. */
@@ -61,10 +61,12 @@ export const site = {
   url: "https://www.isyraf-afifi.com",
   name: "Isyraf Afifi",
   shortName: "Isyraf",
-  role: "Software Engineer",
+  role: "Applied AI Engineer",
   tagline: "I build things.",
 
   email: "muhammadisyrafafifi@gmail.com",
+  contactInvitation:
+    "Have a project in mind? Through IIDev Studio, I build web apps, internal tools, and automations. Tell me what your team does by hand today and what you’d like to make easier.",
   resumeUrl: "/Muhammad-Isyraf-Resume.pdf",
   socials: [
     { label: "GitHub", url: "https://github.com/yapsancode" },
@@ -72,16 +74,13 @@ export const site = {
     { label: "YouTube", url: "https://www.youtube.com/@isyrafafifi" },
   ],
 
-  /** Short, plain-language blurb for the About window. */
-  about: [
-    "I'm Isyraf. I build things.",
-    "Software, mostly. A logistics platform for a major carmaker, built with a team. KerjaKit, which helps people decide which jobs are worth their time.",
-    "I run a small studio with a partner. We build websites for businesses that need to be found.",
-    "Some weeks I'm in Tokyo, finding things people here can't get.",
-    "Lately I've been learning what sits underneath the code. I don't trust what I don't understand.",
-    "This desktop wasn't necessary. I built it anyway.",
-    "If you have something worth building, you know where to find me.",
-  ],
+  about: {
+    intro: "I’m Isyraf. I live in Shah Alam, and I like knowing how things work. Lately that’s meant spending more time with Linux and figuring out what happens to my code after I deploy it.",
+    travel: "Some weeks I’m in Tokyo, looking for things people back home can’t get. If you open the",
+    photosLabel: "Photos",
+    photosDetail: "folder, you’ll also find my bike, a waterfall hike, and a late-night stop at a Japanese 7-Eleven.",
+    closing: "This desktop wasn’t necessary. I built it anyway.",
+  },
 
   /** The "System Properties" card on the General tab of the About window. */
   profile: {
@@ -90,19 +89,13 @@ export const site = {
       alt: "Isyraf sitting in a cafe, looking at his phone with a drink in his hand.",
     },
     specs: [
-      { label: "System", lines: ["Isyraf 98", "Inspired by Windows 98"] },
       {
         label: "Registered to",
-        lines: ["Isyraf Afifi", "Software Engineer", "Shah Alam, Malaysia"],
+        lines: ["Isyraf Afifi", "Shah Alam, Malaysia"],
       },
       {
-        label: "Running",
-        lines: [
-          "TypeScript, Next.js, Flutter",
-          "Python, FastAPI, LangChain",
-          "GCP, Docker, Terraform",
-          "MCP servers, Cloudflare Workers",
-        ],
+        label: "Occupation",
+        lines: ["Applied AI Engineer", "RM Investment Bank"],
       },
     ],
   },
@@ -115,21 +108,6 @@ export const site = {
   inspiration: {
     label: "OS-on-the-web inspiration: zach.dev",
     url: "https://www.zach.dev/",
-  },
-
-  /** Copy for the dedicated "Work with me" window. */
-  hireMe: {
-    role: "Work with me",
-    pitch:
-      "I find the real problem, build the thing properly, and see it through to real users. If that's what you need, let's talk.",
-    wins: [
-      "Helped build a production Flutter Web logistics platform for a major carmaker, replacing its legacy SAP screens.",
-      "Built KerjaKit end to end: from an open-source résumé CLI to a paid AI product in English and Malay, with job matching and FPX payments.",
-      "Co-founded IIDev Studio. Delivered websites and SEO for Malaysian businesses, including a completed engagement for a 24-hour clinic. Now also building interactive 3D product sites and automation tools.",
-      "1st place, Gamuda AI Academy × Google Cloud demo day, with Baymax: an AI Chrome extension that guides people through Google Cloud. I owned the architecture and the Git workflow.",
-    ],
-    note: "Working toward the Google Cloud Associate Cloud Engineer cert, and going deeper into Linux, Docker and CI/CD.",
-    cta: "Roles, projects, collaborations: email me. The résumé is here if you need it.",
   },
 
   /** Copy for Olympus, the desktop asteroids game (olympus.exe). Drafts: rewrite freely. */
@@ -200,9 +178,9 @@ export const projects: Project[] = [
     name: "KerjaKit",
     year: "2026",
     summary:
-      "AI resume tailor that never invents. A live product with real users.",
+      "IIDev Studio’s AI web app for deciding where to apply and tailoring your résumé.",
     impact:
-      "Paste a job posting, compare it with your experience, and generate a tailored résumé and cover letter. KerjaKit checks AI output against your profile to catch unsupported claims. Job Radar finds and scores openings, an application tracker keeps the search organised, and FPX payments support the paid product. Available in English and Bahasa Melayu.",
+      "KerjaKit is an IIDev Studio product. It compares a job posting with your experience, shows where you’re a good match and where the gaps are, and helps you tailor a résumé in English or Bahasa Melayu.",
     story:
       "Started as an open-source CLI that tailored résumés — great, but it needed git, Claude Code, and LaTeX, so only technical people could use it. A Threads post hit 3,000 likes and people kept asking for a web version, so I built one.",
     stack: [
@@ -229,9 +207,9 @@ export const projects: Project[] = [
     name: "IIDev Studio",
     year: "2026 – now",
     summary:
-      "My studio's website, plus a sales system that Claude can work in.",
+      "The sales system we use for enquiries and follow-ups at IIDev Studio.",
     impact:
-      "The website and sales system for IIDev Studio, the web studio I co-founded. Enquiries and prospects live in one system on Cloudflare, with instant Telegram alerts, reply-rate tracking, and a rule check on every outreach draft. A Claude connector (an MCP server with 12 tools) lets Claude read enquiries, audit prospects, and save drafts. A person still sends every message.",
+      "I built the sales system we use at IIDev Studio. Website enquiries and prospects go into one place. A new enquiry triggers a Telegram alert, and we can use AI to draft a reply before we review and send it.",
     story:
       "I moved the sales pipeline here from Notion. The founder area is locked behind Cloudflare Access, every change made through Claude is marked \"via Claude\" in the record's timeline, and about 178 tests cover it.",
     stack: [
@@ -581,37 +559,43 @@ export const projects: Project[] = [
   },
 ];
 
-/** Current-focus items for the "What I'm doing" window. */
-export const now: { label: string; detail: string }[] = [
+export const careerJourney = [
   {
-    label: "Infrastructure fundamentals",
-    detail:
-      "Going deeper on Linux, networking, Docker, cloud infrastructure, and CI/CD so I understand more of the path from development to production.",
+    period: "Nov 2026 – present",
+    role: "Applied AI Engineer · RM Investment Bank",
+    paragraphs: [
+      "I’m learning how brokers work and where AI can help with their day-to-day work.",
+    ],
   },
   {
-    label: "SocialOS",
-    detail:
-      "Building the foundations of a workspace for multiple brands: accounts, brand facts, and a future content workflow with human approval before publishing.",
+    period: "Aug 2026 – present",
+    role: "Co-founder · IIDev Studio",
+    note: "Studio behind KerjaKit",
+    paragraphs: [
+      "I co-founded IIDev Studio. We build business systems, web apps, AI tools, and automations. I built our own sales system to track enquiries, send Telegram alerts, and help us draft follow-ups. We review and send each message ourselves.",
+      "The studio also runs KerjaKit, a web app that helps job seekers decide where to apply and tailor their résumés in English or Bahasa Melayu. It grew out of my personal open-source résumé tool. I started the web app in July 2026 and brought it under IIDev Studio when we registered in August.",
+    ],
   },
   {
-    label: "AI agents",
-    detail:
-      "Deepening LLM-systems engineering: agent evaluation, retrieval, and tool use.",
+    period: "May – Jul 2026",
+    role: "Fullstack AI Developer Track · Gamuda AI Academy",
+    paragraphs: [
+      "My team built Baymax, a Chrome extension that highlights the next button to click when deploying on Google Cloud. I set up the shared codebase and helped teammates review each other’s changes. We took first place at Demo Day.",
+    ],
   },
   {
-    label: "Qalam — Jawi handwriting ML",
-    detail:
-      "Preparing a diagnostic to compare OCR models against human-checked Jawi text. The dataset and tutor are still planned; getting reliable labels comes first.",
+    period: "Jan 2025 – Mar 2026",
+    role: "Associate Consultant · E-Outsource Asia",
+    paragraphs: [
+      "I helped a carmaker move its customs-clearance work into a Flutter web app. Our team replaced legacy SAP screens, and I designed the APIs and database that moved part of the workflow out of spreadsheets.",
+    ],
   },
   {
-    label: "radar-distill",
-    detail:
-      "Exploring whether a smaller model can learn KerjaKit's job-fit judgements. Documenting the problem and evaluation plan before training.",
-  },
-  {
-    label: "KerjaKit",
-    detail:
-      "Growing KerjaKit beyond the build itself — getting it in front of real users, writing content, and learning the marketing side.",
+    period: "2021 – 2024",
+    role: "Computer Science · MSU",
+    paragraphs: [
+      "I earned my bachelor’s degree in computer science at Management & Science University, specialising in software engineering.",
+    ],
   },
 ];
 
@@ -687,10 +671,9 @@ export const desktopIcons: {
 }[] = [
   { id: "about", label: "About Me", opens: "about", icon: "person" },
   { id: "work", label: "My Work", opens: "work", icon: "briefcase" },
-  { id: "now", label: "What I'm doing", opens: "now", icon: "terminal" },
+  { id: "now", label: "Career Journey", opens: "now", icon: "terminal" },
   { id: "photos", label: "Photos", opens: "photos", icon: "folder" },
   { id: "contact", label: "Contact", opens: "contact", icon: "envelope" },
-  { id: "hire-me", label: "Work with me", opens: "hire", icon: "smiley" },
   { id: "games", label: "Games", opens: "games", icon: "folder" },
 ];
 
@@ -736,12 +719,20 @@ export const windowDefaults: Record<
     y: 110,
   },
   now: {
-    title: "C:\\isyraf\\now.txt",
+    title: "C:\\isyraf\\career.txt",
     icon: "terminal",
     width: 520,
     height: 420,
     x: 170,
     y: 80,
+  },
+  resume: {
+    title: "C:\\isyraf\\résumé.txt",
+    icon: "briefcase",
+    width: 550,
+    height: 500,
+    x: 210,
+    y: 100,
   },
   photos: {
     title: "C:\\isyraf\\photos",
@@ -750,14 +741,6 @@ export const windowDefaults: Record<
     height: 460,
     x: 220,
     y: 70,
-  },
-  hire: {
-    title: "C:\\isyraf\\work-with-me.txt",
-    icon: "smiley",
-    width: 520,
-    height: 440,
-    x: 230,
-    y: 120,
   },
   // Opened from the taskbar tray and the Start menu; it has no desktop icon.
   music: {
@@ -785,4 +768,48 @@ export const windowDefaults: Record<
     x: 300,
     y: 140,
   },
+};
+
+export const resume = {
+  name: "Muhammad Isyraf Afifi Bin Ismail",
+  location: "Shah Alam, Selangor, Malaysia",
+  experience: [
+    {
+      title: site.role,
+      organisation: "RM Investment Bank",
+      period: "Nov 2026 – present",
+      detail: "Learning how brokers work and identifying where AI could help with day-to-day tasks.",
+    },
+    {
+      title: "Co-founder",
+      organisation: "IIDev Studio",
+      period: "Aug 2026 – present",
+      detail: "Build business systems, web apps, and AI tools. Built the studio’s sales system to track enquiries, alert the team on Telegram, and draft replies for review.",
+    },
+    {
+      title: "Associate Consultant, Software Developer",
+      organisation: "E-Outsource Asia (VISEO Asia)",
+      period: "Jan 2025 – Mar 2026",
+      detail: "Helped a carmaker replace legacy customs-clearance screens with a Flutter web app. Designed Laravel APIs and the MySQL data layer to move work out of spreadsheets.",
+    },
+  ],
+  projects: [
+    {
+      name: "KerjaKit",
+      detail: "Built IIDev Studio’s bilingual job-search app from a personal open-source résumé tool. Users can compare their experience with a job posting and tailor a résumé in English or Bahasa Melayu.",
+    },
+    {
+      name: "Baymax",
+      detail: "Led repository setup and tooling for a six-person team building a Chrome extension that guides developers through Google Cloud deployments. Won first place at Gamuda AI Academy’s Capstone Demo Day.",
+    },
+  ],
+  skills: [
+    { area: "Languages", tools: "TypeScript, Python, Dart, PHP, SQL" },
+    { area: "Web and AI", tools: "React, Next.js, Flutter, FastAPI, Laravel, LangChain" },
+    { area: "Infrastructure", tools: "Google Cloud Run, Cloudflare Workers, Docker, Terraform" },
+  ],
+  education: [
+    { title: "Fullstack AI Developer Track", organisation: "Gamuda AI Academy", period: "May – Jul 2026" },
+    { title: "Bachelor of Computer Science (Software Engineering)", organisation: "Management & Science University", period: "2021 – 2024" },
+  ],
 };
