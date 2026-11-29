@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { site, windowDefaults } from "@/config/site";
 import type { DesktopIconId, WindowId } from "@/config/site";
 import { TASKBAR_HEIGHT } from "@/components/desktop/Taskbar";
 import { drawWorld, type StatueArt } from "./draw";
+import { prepareStatueArt } from "./statue-art";
 import { useMusic } from "@/components/desktop/music";
 import { loadBest, saveBest } from "./GameContext";
 import { playSound, setSoundVolume, suspendSound, unlockSound } from "./sound";
@@ -110,33 +111,41 @@ function statueBox(touch: boolean): Rect {
   return { x: w * 0.35, y: h * 0.45, w: w * 0.3, h: h * 0.55 };
 }
 
-/** The same picture the wallpaper shows (already in the browser cache). */
-async function loadStatueArt(box: Rect): Promise<StatueArt | null> {
+/** Pin the wallpaper source so rotating a phone cannot change a running fight's crop. */
+async function loadStatueImage(): Promise<HTMLImageElement | null> {
   const dom = document.querySelector<HTMLImageElement>("[data-statue] img");
-  const image = new Image();
-  image.src = dom?.currentSrc || site.wallpaperImage.src;
-  try {
-    await image.decode();
-  } catch {
-    return null;
+  const original = new URL(site.wallpaperImage.src, document.baseURI).href;
+  const sources = new Set([dom?.currentSrc || original, original]);
+  for (const src of sources) {
+    const image = await new Promise<HTMLImageElement | null>(resolve => {
+      const candidate = new Image();
+      candidate.onload = () => resolve(candidate);
+      candidate.onerror = () => resolve(null);
+      candidate.src = src;
+    });
+    if (image) return image;
   }
-  // The wallpaper box is narrower than the picture: it shows the full
-  // width and crops from the top (object-cover + object-bottom).
-  const sw = image.naturalWidth;
-  const sh = Math.min(image.naturalHeight, (sw * box.h) / box.w);
-  return { image, sx: 0, sy: image.naturalHeight - sh, sw, sh };
+  return null;
+}
+
+function statueArt(image: HTMLImageElement, box: Rect): StatueArt {
+  // Match the wallpaper's object-cover, bottom-centred positioning.
+  const scale = Math.max(box.w / image.naturalWidth, box.h / image.naturalHeight);
+  const sw = box.w / scale;
+  const sh = box.h / scale;
+  return prepareStatueArt(image, (image.naturalWidth - sw) / 2, image.naturalHeight - sh, sw, sh);
 }
 
 /** How much of each tile of the picture is statue (not empty background), 0 → 1. */
-function tileCover(art: StatueArt | null): number[] {
+function tileCover(art: StatueArt): number[] {
   const solid: number[] = [];
   const k = 6;
   const canvas = document.createElement("canvas");
   canvas.width = COLS * k;
   canvas.height = ROWS * k;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!art || !ctx) {
-    // No picture: a rough statue shape, so the game still works.
+  if (!ctx) {
+    // No sampling context: approximate the collision mask.
     for (let row = 0; row < ROWS; row++)
       for (let col = 0; col < COLS; col++)
         solid.push(row > 2 && Math.abs((col + 0.5) / COLS - 0.5) < 0.12 + row / ROWS / 3 ? 1 : 0);
@@ -683,23 +692,23 @@ export default function OlympusGame(props: OlympusGameProps) {
 
     // The server's elapsed-time check must start before the game's clock.
     // A slow connection may take a few seconds; never count that as play time.
-    const box = statueBox(touchDevice);
-    const artLoading = loadStatueArt(box);
-    const begin = () => void Promise.all([artLoading, rankedAttemptRef.current]).then(([loaded, attempt]) => {
+    const begin = () => void Promise.all([loadStatueImage(), rankedAttemptRef.current]).then(([image, attempt]) => {
       if (disposed) return;
       // A named player's win could never be saved without a ticket: do not start the clock.
-      startBlocked = attemptBlocker(propsRef.current.progress.epoch, attempt);
+      startBlocked = attemptBlocker(propsRef.current.progress.epoch, attempt)
+        ?? (image ? null : "The statue image could not load. Retry to start the level.");
       setStartError(startBlocked);
-      if (startBlocked) return;
+      if (startBlocked || !image) return;
       setPreparing(false);
-      art = loaded;
+      const box = statueBox(touchDevice);
+      art = statueArt(image, box);
       const { w, h } = worldSize(touchDevice);
       const spawn = propsRef.current.spawnAt;
       world = createWorld({
         w,
         h,
         shipAt: { x: Math.min(w - 20, spawn?.x ?? w / 2), y: Math.min(h - 20, spawn?.y ?? h / 2) },
-        statue: createStatue(statueBox(touchDevice), COLS, ROWS, tileCover(loaded)),
+        statue: createStatue(box, COLS, ROWS, tileCover(art)),
         random: Math.random,
         particleScale: reducedMotion ? 0.35 : 1,
         touch: touchRef.current,
@@ -888,8 +897,7 @@ export default function OlympusGame(props: OlympusGameProps) {
       {startError && (
         <div className="olympus-paused" role="alertdialog" aria-modal="true" aria-label="Level not started" onKeyDown={trapMenuFocus}>
           <div className="olympus-pause-menu">
-            <h2>NOT CONNECTED</h2>
-            <p>Level {props.progress.resumeLevel} waits until your save is connected, so this attempt’s marble and progress can be saved.</p>
+            <h2>LEVEL {props.progress.resumeLevel} COULDN’T START</h2>
             <p role="status">{startError}</p>
             <div className="olympus-actions">
               <button type="button" className="olympus-button olympus-button-primary" autoFocus onClick={() => retryStartRef.current?.()}>Retry</button>
@@ -955,7 +963,7 @@ export default function OlympusGame(props: OlympusGameProps) {
       ))}
 
       {speech && (
-        <div className="olympus-speech tray-tip" style={{ left: speech.x, top: speech.y }} aria-hidden="true">
+        <div className="olympus-speech tray-tip" style={{ "--speech-x": `${speech.x}px`, "--speech-y": `${speech.y}px` } as CSSProperties} aria-hidden="true">
           {speech.text}
         </div>
       )}

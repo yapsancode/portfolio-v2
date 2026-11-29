@@ -1082,7 +1082,8 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
   /* Statue */
   statue.time += dt;
   if (world.phase === "awakening") {
-    statue.wake = Math.min(1, (world.phaseTime - TUNING.awakenFreeze) / TUNING.awakenTime);
+    const riseTime = Math.max(0, world.phaseTime - TUNING.awakenFreeze);
+    statue.wake = Math.min(1, riseTime / TUNING.awakenTime);
     if (statue.wake >= 1) {
       world.rocks = [];
       setPhase(world, "boss");

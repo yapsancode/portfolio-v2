@@ -147,6 +147,27 @@ test("no scoring or firing once the statue crumbles or the last ship is lost", (
   assert.ok(!ev.some(e => e.type === "iconDestroyed")); assert.equal(l.score, lost);
 });
 
+test("at full anger the statue stays on its wallpaper through the freeze, then rises", () => {
+  const world = make(1);
+  world.anger = 100 - g.TUNING.angerPerSecond * dt / 2;
+  const events = g.step(world, input, dt);
+  assert.ok(events.some(event => event.type === "statueAwake"));
+  assert.equal(world.phase, "awakening");
+  assert.equal(world.anger, 100);
+  assert.equal(world.phaseTime, 0);
+  do {
+    assert.equal(world.statue.wake, 0);
+    assert.ok(world.statue.dx === 0 && world.statue.dy === 0);
+    g.step(world, input, dt);
+  } while (world.phaseTime < g.TUNING.awakenFreeze);
+
+  assert.equal(world.phase, "awakening");
+  until(world, w => w.statue.wake >= 0.5);
+  assert.ok(world.statue.wake < 1 && world.statue.dy < 0);
+  until(world, w => w.phase === "boss");
+  assert.equal(world.statue.wake, 1);
+});
+
 test("while it wakes the statue swallows shots; asleep, windows over it are hit first", () => {
   const w = make(1); w.rocks = []; w.spawnIn = 99;
   w.phase = "awakening"; w.phaseTime = 1;
@@ -276,6 +297,45 @@ function mockCtx() {
   });
   return { ctx, calls };
 }
+
+const statueArt = { image: {}, sx: 0, sy: 672, sw: 736, sh: 800, faded: {} };
+function recordedStatue(world) {
+  const { ctx, calls } = mockCtx();
+  drawWorld(ctx, world, statueArt, { x: 0, y: 0 });
+  return calls;
+}
+
+test("the statue keeps its continuous wallpaper fade as cells break into unfaded debris", () => {
+  const world = boss(1);
+  const intact = recordedStatue(world);
+  assert.deepEqual(intact.filter(([op]) => op === "drawImage").map(call => call[1]), [statueArt.faded]);
+  assert.ok(!intact.some(([op]) => op === "clip"));
+
+  const { statue } = world;
+  const piece = statue.breakOrder[statue.broken++];
+  piece.attached = false;
+  const broken = recordedStatue(world);
+  assert.deepEqual(broken.filter(([op]) => op === "drawImage").map(call => call[1]), [statueArt.faded, statueArt.image]);
+  assert.ok(broken.some(([op]) => op === "clip"));
+  const cells = broken.filter(([op]) => op === "rect");
+  assert.equal(cells.length, statue.tiles.length - 1);
+  assert.ok(cells.every(([, col, row]) => col !== piece.col || row !== piece.row));
+});
+
+test("the eye flare leaves the face visible on phones while still signalling a charged laser", () => {
+  const world = boss(1, PHONE);
+  world.time = Math.PI / 12; // brightest point of the pulse
+  const radius = () => recordedStatue(world).find(([op]) => op === "createRadialGradient")[6];
+  const idle = radius();
+  world.statue.laser = { state: "charge", t: 1, angle: 0 };
+  const charging = radius();
+  world.phase = "awakening";
+  world.phaseTime = g.TUNING.awakenFreeze;
+  world.statue.wake = 0;
+  const flare = radius();
+  assert.ok(idle > 0 && idle < charging && charging < flare);
+  assert.ok(flare <= world.statue.home.w * 0.075);
+});
 
 test("rain lanes and halo gap cues stay drawn while that wave's pieces are alive", () => {
   const w = boss(4);

@@ -1,15 +1,9 @@
 import { finaleFor } from "./finales/index";
 import { EXHAUST_PATHS, PLANE_NOSE, PLANE_OUTLINE, PLANE_OUTLINE_WIDTH, PLANE_PATHS } from "./ship-art";
 import { EYE, eyePoint, orbitRadius, powerWarning, sweepAngle, throwPoint, tileOrigin, TUNING, type Rock, type Ship, type World } from "./olympus";
+import type { StatueArt } from "./statue-art";
 
-/** The statue picture and the part of it the wallpaper shows. */
-export type StatueArt = {
-  image: CanvasImageSource;
-  sx: number;
-  sy: number;
-  sw: number;
-  sh: number;
-};
+export type { StatueArt } from "./statue-art";
 
 function canvasPaths(layers: readonly { d: string; fill: string }[]) {
   return layers.map(({ d, fill }) => ({ path: new Path2D(d), fill }));
@@ -121,28 +115,37 @@ function drawDamage(ctx: CanvasRenderingContext2D, world: World) {
 
 function drawStatue(ctx: CanvasRenderingContext2D, world: World, art: StatueArt) {
   const { statue } = world;
+  const { home, dx, dy } = statue;
+  if (statue.hp > 0) {
+    ctx.save();
+    ctx.translate(home.x + dx, home.y + dy);
+    ctx.scale(home.w / statue.cols, home.h / statue.rows);
+    if (statue.broken > 0) {
+      // Clip the body to all surviving cells at once. Overlapping translucent tiles leave seams.
+      ctx.beginPath();
+      for (const tile of statue.tiles) {
+        if (tile.attached) ctx.rect(tile.col, tile.row, 1, 1);
+      }
+      ctx.clip();
+    }
+    if (art.faded) ctx.drawImage(art.faded, 0, 0, statue.cols, statue.rows);
+    else ctx.drawImage(art.image, art.sx, art.sy, art.sw, art.sh, 0, 0, statue.cols, statue.rows);
+    ctx.restore();
+  }
+
   const tw = art.sw / statue.cols;
   const th = art.sh / statue.rows;
   for (const tile of statue.tiles) {
+    if (tile.attached) continue;
     const o = tileOrigin(statue, tile);
     const sx = art.sx + tile.col * tw;
     const sy = art.sy + tile.row * th;
-    if (tile.attached) {
-      // The wallpaper fades into the taskbar; fade the bottom rows the same way.
-      const fromBottom = (statue.rows - tile.row - 0.5) / statue.rows;
-      ctx.globalAlpha = Math.min(1, fromBottom / 0.16);
-      // +1 px hides hairline gaps between neighbouring tiles.
-      ctx.drawImage(art.image, sx, sy, tw, th, o.x, o.y, o.w + 1, o.h + 1);
-    } else {
-      ctx.globalAlpha = 1;
-      ctx.save();
-      ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
-      ctx.rotate(tile.angle);
-      ctx.drawImage(art.image, sx, sy, tw, th, -o.w / 2, -o.h / 2, o.w, o.h);
-      ctx.restore();
-    }
+    ctx.save();
+    ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
+    ctx.rotate(tile.angle);
+    ctx.drawImage(art.image, sx, sy, tw, th, -o.w / 2, -o.h / 2, o.w, o.h);
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
 
   // The eye glows red once it wakes, as long as the eye is still there.
   // It lights up during the freeze and flares while the statue rises.
@@ -159,7 +162,9 @@ function drawStatue(ctx: CanvasRenderingContext2D, world: World, art: StatueArt)
       // Bigger while it wakes, and again while the laser charges.
       const charging = statue.laser && statue.laser.state !== "rest" ? 2.4 : 1;
       const flare = waking ? 1 + 2.2 * (1 - statue.wake) : charging;
-      const r = (8 + statue.home.w * 0.02) * lit * pulse * flare;
+      // Scale the glow with the face so the waking flare leaves its features visible on phones.
+      const baseRadius = Math.min(18, statue.home.w * 0.023);
+      const r = baseRadius * lit * pulse * flare;
       const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
       glow.addColorStop(0, "rgba(255, 240, 240, 1)");
       glow.addColorStop(0.25, "rgba(255, 40, 40, 0.95)");

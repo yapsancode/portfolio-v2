@@ -907,6 +907,8 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
 }
 
 .olympus-speech.tray-tip {
+  left: var(--speech-x);
+  top: var(--speech-y);
   width: max-content;
   max-width: min(250px, calc(100vw - 24px));
   transform: translateX(-50%);
@@ -1012,6 +1014,17 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   .olympus-hud-meter { width: 96px; margin-top: 0; }
   .olympus-hud-meter > :first-child { width: auto; }
   .olympus-pause-trigger { padding: 4px 12px; font-size: 18px; }
+}
+
+/* Leave room for Flight School on the right and the rising statue below. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .olympus-speech.tray-tip {
+    top: calc(max(8px, env(safe-area-inset-top)) + 36px);
+    left: auto;
+    right: calc(50% + 12px);
+    max-width: min(250px, calc(50vw - 24px - env(safe-area-inset-left)));
+    transform: none;
+  }
 }
 
 .olympus-pause-menu {
