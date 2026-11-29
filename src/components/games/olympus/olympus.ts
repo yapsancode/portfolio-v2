@@ -237,7 +237,7 @@ export const TUNING = {
     maxSpeed: 520,
     safeTime: 2,
     respawnTime: 1.4,
-    /** Centre to the drawn cursor tip (draw.ts: hypot(4, 11) * 2): the muzzle. */
+    /** Distance from the ship's centre to the muzzle, also used to scale the artwork. */
     nose: 23,
   },
   bullet: { speed: 700, life: 0.8, max: 6, cooldown: 0.2 },

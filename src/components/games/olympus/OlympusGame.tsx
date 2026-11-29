@@ -13,6 +13,7 @@ import { createDialogue, type DialogueEvent } from "./dialogue";
 import TouchJoystick from "./TouchJoystick";
 import FullscreenHelp from "./FullscreenHelp";
 import FlightSchoolIntro from "./FlightSchoolIntro";
+import PaperPlaneSvg from "./PaperPlaneSvg";
 import { isPhoneTouchDevice, type StickVector } from "./touch-controls";
 import { enterGameFullscreen } from "./fullscreen";
 import { LESSON_DONE, nextLessonStep } from "./flight-school";
@@ -190,15 +191,6 @@ function ErrorGlyph() {
       <rect x="2" y="3" width="12" height="10" fill="#c00000" />
       <rect x="1" y="4" width="14" height="8" fill="#c00000" />
       <path d="M5 4h2v1h1v1h0V5h1V4h2v2h-1v1h-1v2h1v1h1v2H9v-1H8v-1H7v1H6v1H4v-2h1V9h1V7H5V6H4V4z" fill="#fff" />
-    </svg>
-  );
-}
-
-/** One life: a tiny arrow pointer. */
-function CursorGlyph() {
-  return (
-    <svg viewBox="0 0 13 20" width="10" height="16" aria-hidden="true">
-      <path d="M0.5 0.5v17l4-4 3 6 3-1.5-3-6h5.5z" fill="#00e000" stroke="#000" />
     </svg>
   );
 }
@@ -918,7 +910,9 @@ export default function OlympusGame(props: OlympusGameProps) {
               <span>LEVEL {props.progress.resumeLevel}</span>
               <span className="flex items-center gap-1">
                 {Array.from({ length: Math.max(0, hud.lives) }, (_, i) => (
-                  <CursorGlyph key={i} />
+                  <svg key={i} viewBox="-25 -35 46 67" width="10" height="16" aria-hidden="true">
+                    <PaperPlaneSvg />
+                  </svg>
                 ))}
               </span>
             </div>

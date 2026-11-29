@@ -4,6 +4,11 @@ import { test } from "node:test";
 import { loadTs } from "./load-ts.mjs";
 const g = loadTs("src/components/games/olympus/olympus.ts");
 const { drawWorld } = loadTs("src/components/games/olympus/draw.ts");
+const { PLANE_PATHS, PLANE_NOSE, EXHAUST_PATHS } = loadTs("src/components/games/olympus/ship-art.ts");
+// The recording canvas keeps the source geometry that browsers compile into Path2D.
+globalThis.Path2D = class {
+  constructor(d) { this.d = d; }
+};
 const input = { left: false, right: false, thrust: false, fire: false };
 const still = { ...input, joystick: { x: 0, y: 0 } };
 const dt = 1 / 60;
@@ -219,13 +224,47 @@ test("a phone keeps its slower speed with a keyboard", () => {
   assert.ok(Math.hypot(k.ship.vx, k.ship.vy) <= g.TUNING.phone.maxSpeed + 1e-9);
 });
 
-test("shots leave from the drawn cursor tip", () => {
-  assert.ok(Math.abs(g.TUNING.ship.nose - Math.hypot(4, 11) * 2) < 0.5, "matches the drawn cursor tip in draw.ts");
+test("shots start at the drawn paper plane's nose at desktop and phone size", () => {
   for (const phone of [false, true]) {
-    const m = make(1, { w: 4000, h: 3000, phone }); m.rocks = [];
-    g.step(m, { ...input, fire: true }, dt);
-    const b = m.bullets[0], nose = g.TUNING.ship.nose * (phone ? g.TUNING.phone.shipScale : 1);
-    assert.ok(Math.abs(Math.hypot(b.x - m.ship.x, b.y - m.ship.y) - g.TUNING.bullet.speed * dt - nose) < 1e-6);
+    const world = make(1, { phone });
+    world.rocks = [];
+    world.ship.angle = Math.PI / 3;
+    g.step(world, { ...input, fire: true }, 0); // Sample the muzzle before the bullet advances.
+    const { calls, ctx } = mockCtx();
+    drawWorld(ctx, world, null, { x: 0, y: 0 });
+
+    const nose = g.TUNING.ship.nose * (phone ? g.TUNING.phone.shipScale : 1);
+    assert.ok(calls.some(([op, path]) => op === "fill" && path?.d === PLANE_PATHS[0].d));
+    assert.deepEqual(calls.filter(([op]) => ["translate", "rotate", "scale"].includes(op)), [
+      ["translate", 0, 0],
+      ["translate", world.ship.x, world.ship.y],
+      ["rotate", world.ship.angle],
+      ["scale", nose / PLANE_NOSE, nose / PLANE_NOSE],
+    ]);
+    const bullet = world.bullets[0];
+    assert.ok(Math.abs(bullet.x - world.ship.x - Math.sin(world.ship.angle) * nose) < 1e-6);
+    assert.ok(Math.abs(bullet.y - world.ship.y + Math.cos(world.ship.angle) * nose) < 1e-6);
+  }
+});
+
+test("the plane draws its exhaust only while keyboard or joystick thrust is engaged", () => {
+  for (const phone of [false, true]) {
+    const world = make(1, { phone, touch: phone });
+    world.rocks = [];
+    const released = phone ? still : input;
+    const thrust = phone ? { ...input, joystick: { x: 1, y: 0 } } : { ...input, thrust: true };
+    function filledPaths(controls) {
+      g.step(world, controls, dt);
+      const { calls, ctx } = mockCtx();
+      drawWorld(ctx, world, null, { x: 0, y: 0 });
+      return calls.filter(([op]) => op === "fill").map(([, path]) => path?.d);
+    }
+
+    const hull = PLANE_PATHS.map(path => path.d);
+    assert.deepEqual(filledPaths(released), hull);
+    const exhaust = EXHAUST_PATHS.map(path => path.d);
+    assert.deepEqual(filledPaths(thrust), [...exhaust, ...hull], "exhaust is drawn behind the hull");
+    assert.deepEqual(filledPaths(released), hull, "exhaust disappears on release");
   }
 });
 

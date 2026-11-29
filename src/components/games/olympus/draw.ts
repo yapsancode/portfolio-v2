@@ -1,4 +1,5 @@
 import { finaleFor } from "./finales/index";
+import { EXHAUST_PATHS, PLANE_NOSE, PLANE_OUTLINE, PLANE_OUTLINE_WIDTH, PLANE_PATHS } from "./ship-art";
 import { EYE, eyePoint, orbitRadius, powerWarning, sweepAngle, throwPoint, tileOrigin, TUNING, type Rock, type Ship, type World } from "./olympus";
 
 /** The statue picture and the part of it the wallpaper shows. */
@@ -10,22 +11,13 @@ export type StatueArt = {
   sh: number;
 };
 
-/**
- * The Win98 arrow pointer, tip at (0, 0). Its natural heading leans ~22°
- * left of straight up, so drawing rotates by that much extra.
- */
-const CURSOR = [
-  [0, 0],
-  [0, 17],
-  [4, 13],
-  [7, 19],
-  [10, 18],
-  [7, 12],
-  [12, 12],
-] as const;
-const CURSOR_CENTER = { x: 4, y: 11 };
-const CURSOR_LEAN = Math.atan2(CURSOR_CENTER.x, CURSOR_CENTER.y);
-const CURSOR_SCALE = 2;
+function canvasPaths(layers: readonly { d: string; fill: string }[]) {
+  return layers.map(({ d, fill }) => ({ path: new Path2D(d), fill }));
+}
+
+// Construct paths on the first canvas frame so importing this module also works on the server.
+let plane: ReturnType<typeof canvasPaths> | undefined;
+let exhaust: ReturnType<typeof canvasPaths> | undefined;
 
 function drawShip(ctx: CanvasRenderingContext2D, ship: Ship, time: number, scale: number) {
   if (!ship.alive) return;
@@ -33,31 +25,30 @@ function drawShip(ctx: CanvasRenderingContext2D, ship: Ship, time: number, scale
   // Flicker while it can't be hit (never fully invisible).
   if (ship.safe > 0 && Math.floor(time * 10) % 2 === 0) ctx.globalAlpha = 0.35;
   ctx.translate(ship.x, ship.y);
-  ctx.rotate(ship.angle + CURSOR_LEAN);
-  ctx.scale(CURSOR_SCALE * scale, CURSOR_SCALE * scale);
-  ctx.translate(-CURSOR_CENTER.x, -CURSOR_CENTER.y);
+  ctx.rotate(ship.angle);
+  const artScale = TUNING.ship.nose * scale / PLANE_NOSE;
+  ctx.scale(artScale, artScale);
 
   if (ship.thrusting) {
-    // A flickering flame out of the tail.
-    const flicker = 4 + Math.random() * 4;
-    ctx.fillStyle = Math.random() < 0.5 ? "#ffd800" : "#ff8c1a";
-    ctx.beginPath();
-    ctx.moveTo(6, 16);
-    ctx.lineTo(9, 19 + flicker);
-    ctx.lineTo(11, 15);
-    ctx.closePath();
-    ctx.fill();
+    exhaust ??= canvasPaths(EXHAUST_PATHS);
+    ctx.save();
+    ctx.scale(1, 1 + 0.07 * Math.sin(time * 38));
+    for (const layer of exhaust) {
+      ctx.fillStyle = layer.fill;
+      ctx.fill(layer.path);
+    }
+    ctx.restore();
   }
 
-  ctx.beginPath();
-  CURSOR.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.closePath();
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.lineJoin = "miter";
-  ctx.strokeStyle = "#000000";
-  ctx.stroke();
+  plane ??= canvasPaths(PLANE_PATHS);
+  for (const layer of plane) {
+    ctx.fillStyle = layer.fill;
+    ctx.fill(layer.path);
+  }
+  ctx.lineWidth = PLANE_OUTLINE_WIDTH;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = PLANE_OUTLINE;
+  ctx.stroke(plane[0].path);
   ctx.restore();
 }
 

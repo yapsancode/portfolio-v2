@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import PaperPlaneSvg from "./PaperPlaneSvg";
+import { EXHAUST_PATHS } from "./ship-art";
 import styles from "./FlightSchoolIntro.module.css";
 
 const lessons = [
@@ -26,7 +28,7 @@ function AwakenedStatue() {
       <image className={styles.marble} href="/images/greek-male-sculpture.png" width="250" height="500" />
       <circle className={styles.eye} cx="80" cy="299" r="1.15" fill="#ff6536" />
       <g className={styles.cursor}>
-        <path d="M13 350v12l3-3 2.5 4 2-1-2.5-4h5z" fill="#fff9e8" stroke="#151525" strokeWidth=".7" />
+        <g transform="translate(16 356) rotate(83) scale(.22)"><PaperPlaneSvg /></g>
       </g>
       <path className={styles.tracer} d="m24 355 19-1-3 2z" fill="#fff5c0" />
       <g className={styles.impact}>
@@ -34,16 +36,6 @@ function AwakenedStatue() {
         <path d="m44 344-2-2 2-3 3 2-1 3z M39 349l-2-2 1-2 2 1z M43 360l-3 1-1-2 3-1z M49 338l-2-2 2-2 2 2z" fill="#d6d4cc" />
       </g>
     </svg>
-  );
-}
-
-function Ship() {
-  return (
-    <g strokeLinejoin="round">
-      <path d="M0 -33 L19 24 L3 17 L-4 30 L-10 14 L-23 19 Z" fill="#fff" stroke="#fff" strokeWidth="3" />
-      <path d="M0 -26 L2 12 L15 19 L2 15 L-4 25 L-7 12 Z" fill="#bfc6ce" />
-      <path d="M0 -24 L-7 12 L-18 16 Z" fill="#eceff2" />
-    </g>
   );
 }
 
@@ -55,7 +47,7 @@ function FlightDiagram({ step }: { step: number }) {
           <path d="M104 24 Q69 35 66 72 M58 60 L66 74 L79 64" />
           <path d="M156 24 Q191 35 194 72 M181 64 L194 74 L202 60" />
         </g>
-        <g transform="translate(130 55)"><g className={styles.turn}><Ship /></g></g>
+        <g transform="translate(130 55)"><g className={styles.turn}><PaperPlaneSvg /></g></g>
       </>}
       {step === 1 && <>
         <g stroke="#8b909b" strokeWidth="2">
@@ -63,14 +55,13 @@ function FlightDiagram({ step }: { step: number }) {
         </g>
         <g transform="translate(131 50) rotate(37)">
           <g className={styles.flame}>
-            <path d="M-10 22 L-7 57 L1 42 L7 47 L6 21 Z" fill="#ff9e32" />
-            <path d="M-6 22 L-5 43 L1 33 L4 35 L3 21 Z" fill="#fff1a0" />
+            {EXHAUST_PATHS.map(({ d, fill }) => <path key={d} d={d} fill={fill} />)}
           </g>
-          <Ship />
+          <PaperPlaneSvg />
         </g>
       </>}
       {step === 2 && <>
-        <g transform="translate(49 61) rotate(80)"><Ship /></g>
+        <g transform="translate(49 61) rotate(80)"><PaperPlaneSvg /></g>
         <path className={styles.shot} d="M100 51 l17 -3 M134 45 l20 -3" stroke="#fff2ae" strokeWidth="4" />
         <path d="M175 35 l-9 -12 M172 42 l-16 -2 M174 49 l-11 10" fill="none" stroke="#ffd85a" strokeWidth="3" />
         <path d="M181 32 l16 -12 23 5 12 16 -9 20 -20 8 -20 -11 -7 -14 Z" fill="#e6e4dc" stroke="#fffdf4" strokeWidth="2" />
