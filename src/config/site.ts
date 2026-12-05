@@ -591,6 +591,13 @@ export const careerJourney = [
     ],
   },
   {
+    period: "Feb – Aug 2024",
+    role: "Emerging Tech Intern · Delaware Consulting Malaysia",
+    paragraphs: [
+      "I built prototype apps on SAP BTP using SAP Build. I also used OpenText Exstream to turn XML data into PDF bonus statements for an insurer.",
+    ],
+  },
+  {
     period: "2021 – 2024",
     role: "Computer Science · MSU",
     paragraphs: [
