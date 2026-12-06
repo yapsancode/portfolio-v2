@@ -46,6 +46,24 @@ function drawShip(ctx: CanvasRenderingContext2D, ship: Ship, time: number, scale
   ctx.restore();
 }
 
+/** Draw the approach without advancing the live ship or its spawn shield. */
+export function drawLaunch(ctx: CanvasRenderingContext2D, world: World, progress: number, reducedMotion: boolean) {
+  ctx.clearRect(0, 0, world.w, world.h);
+  const { ship } = world;
+  // Settle at center for the final beat so players can find the ship before steering.
+  const remaining = reducedMotion ? 0 : Math.max(0, 1 - progress * 1.5) ** 2;
+  const bank = -Math.min(280, world.w * 0.4);
+  const rise = Math.min(240, world.h * 0.45);
+  drawShip(ctx, {
+    ...ship,
+    x: ship.x + bank * remaining ** 2,
+    y: ship.y + rise * remaining,
+    angle: Math.atan2(-2 * bank * remaining, rise),
+    thrusting: remaining > 0.015,
+    safe: 0,
+  }, progress * 3, world.phoneMode ? TUNING.phone.shipScale : 1);
+}
+
 /** The rock's outline, scaled by `k`, with corners snapped to whole pixels. */
 function rockPath(ctx: CanvasRenderingContext2D, rock: Rock, k: number) {
   const n = rock.shape.length;

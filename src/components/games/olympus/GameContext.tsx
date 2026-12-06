@@ -11,8 +11,7 @@ export type GameControls = {
   /** Opens olympus.exe (from the Games folder). */
   open: () => void;
   close: () => void;
-  /** `spawnAt` is where the pointer was, so the ship appears there. */
-  start: (spawnAt: { x: number; y: number } | null, progress: Progress) => void;
+  start: (progress: Progress) => void;
 };
 
 export const GameContext = createContext<GameControls | null>(null);

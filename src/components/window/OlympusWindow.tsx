@@ -35,9 +35,7 @@ export default function OlympusWindow() {
   const onStart = () => setShowName(true);
 
   if (selectedProgress) return (
-    <FlightSchoolIntro touch={touch} onStart={(event) =>
-      start(event.detail === 0 ? null : { x: event.clientX, y: event.clientY }, selectedProgress)
-    } />
+    <FlightSchoolIntro touch={touch} onStart={() => start(selectedProgress)} />
   );
   if (showName) return <PlayerNamePrompt onPlay={setSelectedProgress} onBack={() => setShowName(false)} />;
   if (showScores) return (

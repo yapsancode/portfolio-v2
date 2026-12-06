@@ -849,6 +849,19 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   border: 1px solid #00a800;
 }
 
+.olympus-countdown {
+  position: fixed;
+  top: 34%;
+  left: 50%;
+  z-index: 26;
+  transform: translate(-50%, -50%);
+  color: #ffdf64;
+  font: bold clamp(64px, 15vmin, 104px)/1 var(--font-pixel);
+  -webkit-text-stroke: 1px #211a0b;
+  text-shadow: 3px 3px #211a0b;
+  pointer-events: none;
+}
+
 .olympus-loading {
   position: fixed;
   top: 35%;

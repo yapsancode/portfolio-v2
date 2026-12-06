@@ -239,7 +239,6 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
     attemptId: number;
     progress: Progress;
     touchDevice: boolean;
-    spawnAt: { x: number; y: number } | null;
   } | null>(null);
   const [destroyedIcons, setDestroyedIcons] = useState<DesktopIconId[]>([]);
   const [crashedWindows, setCrashedWindows] = useState<WindowId[]>([]);
@@ -287,14 +286,13 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
   const gameControls: GameControls = {
     open: () => openWindow("olympus"),
     close: () => dispatch({ type: "CLOSE", id: "olympus" }),
-    start: (spawnAt, progress) => {
+    start: (progress) => {
       unlockSound(); // browsers only allow sound from inside a click
       enterGameFullscreen();
-      // On phones the title screen is full-screen; play on the bare desktop,
-      // with the ship in the middle rather than under the touch buttons.
+      // On phones the title screen is full-screen, so play on the bare desktop.
       dispatch(isMobile ? { type: "CLOSE_ALL" } : { type: "CLOSE", id: "olympus" });
       setStatueReturning(false);
-      setGame({ attemptId: (game?.attemptId ?? 0) + 1, progress, touchDevice: usesTouchControls(), spawnAt: isMobile ? null : spawnAt });
+      setGame({ attemptId: (game?.attemptId ?? 0) + 1, progress, touchDevice: usesTouchControls() });
     },
   };
 
@@ -307,7 +305,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
     if (statueHidden) setStatueReturning(true);
     setStatueHidden(false);
     setGame(
-      replay && game ? { attemptId: game.attemptId + 1, progress: progress ?? game.progress, touchDevice: game.touchDevice, spawnAt: null } : null
+      replay && game ? { attemptId: game.attemptId + 1, progress: progress ?? game.progress, touchDevice: game.touchDevice } : null
     );
     if (!replay) {
       leaveGameFullscreen();
@@ -443,7 +441,6 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           <Suspense fallback={null}>
             <OlympusGame
               key={game.attemptId}
-              spawnAt={game.spawnAt}
               touchDevice={game.touchDevice}
               progress={game.progress}
               windows={state.windows.map((w) => ({ id: w.id, zIndex: w.zIndex, minimized: w.minimized }))}

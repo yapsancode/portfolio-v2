@@ -5,7 +5,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { site, windowDefaults } from "@/config/site";
 import type { DesktopIconId, WindowId } from "@/config/site";
 import { TASKBAR_HEIGHT } from "@/components/desktop/Taskbar";
-import { drawWorld, type StatueArt } from "./draw";
+import { drawLaunch, drawWorld, type StatueArt } from "./draw";
 import { prepareStatueArt } from "./statue-art";
 import { useMusic } from "@/components/desktop/music";
 import { loadBest, saveBest } from "./GameContext";
@@ -43,13 +43,12 @@ const copy = site.olympus;
 const COLS = 16;
 const ROWS = 18;
 const DT = 1 / 60;
+const LAUNCH_SECONDS = 3;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** Game time skipped on a kill, so it lands with a small "thud". */
 const KILL_PAUSE_MS = 45;
 
 export type OlympusGameProps = {
-  /** Where the pointer was when Start was pressed: the ship appears there. */
-  spawnAt: { x: number; y: number } | null;
   /** Touch rules for this fight, decided once when it starts. */
   touchDevice: boolean;
   /** Open windows, so the game knows which one is on top. */
@@ -363,6 +362,7 @@ export default function OlympusGame(props: OlympusGameProps) {
   const propsRef = useRef(props);
   const inputRef = useRef<Input>({ ...NO_INPUT });
   const pausedRef = useRef(false);
+  const resumedAtRef = useRef(0);
   const [rotateRequired, setRotateRequired] = useState(() => needsLandscape(props.touchDevice));
   const rotateRequiredRef = useRef(rotateRequired);
   const endedRef = useRef(false);
@@ -378,14 +378,14 @@ export default function OlympusGame(props: OlympusGameProps) {
   const [hud, setHud] = useState<Hud>({ score: 0, lives: TUNING.lives, anger: 0, statue: 1, phase: "play" });
   const [paused, setPaused] = useState(false);
   const [preparing, setPreparing] = useState(true);
+  const [countdown, setCountdown] = useState(LAUNCH_SECONDS);
   const [ending, setEnding] = useState<Ending | null>(null);
   const [restartProgress, setRestartProgress] = useState<Progress | null>(null);
   const [crashes, setCrashes] = useState<Crash[]>([]);
   const [speech, setSpeech] = useState<{ text: string; x: number; y: number } | null>(null);
   const [lesson, setLesson] = useState(() => props.progress.resumeLevel === 1 ? 0 : LESSON_DONE);
   const lessonRef = useRef(lesson);
-  const [announce, setAnnounce] = useState(() =>
-    lesson < LESSON_DONE ? `Olympus started. ${copy.flightSchool.title}. ${lessonTip(0, touchDevice)}` : "Olympus started.");
+  const [announce, setAnnounce] = useState("");
   const { volume } = useMusic();
 
   // Game sounds follow the Music player's volume slider.
@@ -415,6 +415,7 @@ export default function OlympusGame(props: OlympusGameProps) {
     };
 
     let world: World | null = null;
+    let launchTime = 0;
     let art: StatueArt | null = null;
     let startBlocked: string | null = null;
     let raf = 0;
@@ -446,6 +447,10 @@ export default function OlympusGame(props: OlympusGameProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (world) {
         resize(world, w, h, statueBox(touchDevice));
+        if (launchTime < LAUNCH_SECONDS) {
+          world.ship.x = w / 2;
+          world.ship.y = h / 2;
+        }
         world.controls = readControls();
       }
     };
@@ -630,6 +635,7 @@ export default function OlympusGame(props: OlympusGameProps) {
     };
 
     let last = performance.now();
+    let lastBeat = -1;
     let acc = 0;
     let nextSync = 0;
     let nextHud = 0;
@@ -637,15 +643,30 @@ export default function OlympusGame(props: OlympusGameProps) {
       // The end screen covers the canvas: one last frame, then stop drawing.
       if (!endedRef.current) raf = requestAnimationFrame(frame);
       if (!world) return;
-      const elapsed = Math.min(0.1, (now - last) / 1000);
+      const elapsed = Math.max(0, (now - Math.max(last, resumedAtRef.current)) / 1000);
       last = now;
+      if (launchTime < LAUNCH_SECONDS) {
+        if (!pausedRef.current && !rotateRequiredRef.current) {
+          if (lastBeat !== -1) launchTime = Math.min(LAUNCH_SECONDS, launchTime + elapsed);
+          const beat = Math.ceil(LAUNCH_SECONDS - launchTime);
+          if (beat !== lastBeat) {
+            lastBeat = beat;
+            setCountdown(beat);
+            playSound(beat ? "countdown" : "launch");
+            setAnnounce(beat ? `Launching in ${beat}.` : lessonRef.current < LESSON_DONE
+              ? `Fly! ${copy.flightSchool.title}. ${lessonTip(0, touchRef.current)}` : "Fly!");
+          }
+        }
+        drawLaunch(ctx, world, launchTime / LAUNCH_SECONDS, reducedMotion);
+        return;
+      }
       if (!pausedRef.current && !rotateRequiredRef.current && !endedRef.current) {
         if (now >= nextSync) {
           nextSync = now + 250;
           setTargets(world, readTargets(propsRef.current.windows));
           world.controls = readControls();
         }
-        if (now >= freezeUntil) acc += elapsed;
+        if (now >= freezeUntil) acc += Math.min(0.1, elapsed);
         const input = inputRef.current;
         // A held arrow key steers even while the touch controls are shown.
         const keySteer = input.left || input.right || input.thrust;
@@ -703,11 +724,9 @@ export default function OlympusGame(props: OlympusGameProps) {
       const box = statueBox(touchDevice);
       art = statueArt(image, box);
       const { w, h } = worldSize(touchDevice);
-      const spawn = propsRef.current.spawnAt;
       world = createWorld({
         w,
         h,
-        shipAt: { x: Math.min(w - 20, spawn?.x ?? w / 2), y: Math.min(h - 20, spawn?.y ?? h / 2) },
         statue: createStatue(box, COLS, ROWS, tileCover(art)),
         random: Math.random,
         particleScale: reducedMotion ? 0.35 : 1,
@@ -738,6 +757,7 @@ export default function OlympusGame(props: OlympusGameProps) {
       setPaused(value);
       if (value) suspendSound();
       else {
+        resumedAtRef.current = performance.now();
         unlockSound();
         canvas.focus();
       }
@@ -768,6 +788,7 @@ export default function OlympusGame(props: OlympusGameProps) {
       e.preventDefault();
       e.stopPropagation();
       unlockSound();
+      if (launchTime < LAUNCH_SECONDS) return;
       inputRef.current = { ...inputRef.current, [control]: true };
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -836,6 +857,7 @@ export default function OlympusGame(props: OlympusGameProps) {
     enterGameFullscreen();
     unlockSound();
     pausedRef.current = false;
+    resumedAtRef.current = performance.now();
     setPaused(false);
     canvasRef.current?.focus();
   };
@@ -869,7 +891,7 @@ export default function OlympusGame(props: OlympusGameProps) {
   const statueAwake = hud.phase !== "play";
   const meter = statueAwake ? hud.statue : hud.anger / 100;
   // Keyboard: above the taskbar. Touch: under Pause in the HUD column, clear of the icons, joystick and FIRE.
-  const lessonBox = lesson < LESSON_DONE && !preparing && !paused && !rotateRequired && !ending && !startError && (
+  const lessonBox = lesson < LESSON_DONE && countdown === 0 && !paused && !rotateRequired && !ending && !startError && (
     <div className={`olympus-hint tray-tip${touch ? " olympus-hint-corner" : ""}`} style={touch ? undefined : { bottom: TASKBAR_HEIGHT + 12 }}>
       <span aria-hidden="true">
         <b>{copy.flightSchool.title} {lesson + 1}/{LESSON_DONE}</b> · {lessonTip(lesson, touch)}
@@ -893,6 +915,9 @@ export default function OlympusGame(props: OlympusGameProps) {
       />
 
       {preparing && !startError && <p className="olympus-loading" role="status">Preparing your level...</p>}
+      {!preparing && countdown > 0 && !paused && !rotateRequired && (
+        <div className="olympus-countdown" aria-hidden="true">{countdown}</div>
+      )}
 
       {startError && (
         <div className="olympus-paused" role="alertdialog" aria-modal="true" aria-label="Level not started" onKeyDown={trapMenuFocus}>
@@ -1003,7 +1028,7 @@ export default function OlympusGame(props: OlympusGameProps) {
         </div>
       )}
 
-      {touch && !paused && !rotateRequired && !ending && !startError && <TouchPad onPress={press} onMove={steer} />}
+      {touch && countdown === 0 && !paused && !rotateRequired && !ending && !startError && <TouchPad onPress={press} onMove={steer} />}
 
       {ending && (
         <EndScreen

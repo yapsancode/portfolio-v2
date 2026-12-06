@@ -4,6 +4,8 @@
  */
 
 export type SoundName =
+  | "countdown"
+  | "launch"
   | "shot"
   | "hit"
   | "rock"
@@ -86,6 +88,8 @@ function noise(seconds: number, gain: number, cutoff: number, delay = 0) {
 }
 
 const SOUNDS: Record<SoundName, () => void> = {
+  countdown: () => tone("triangle", 440, 440, 0.09, 0.18),
+  launch: () => tone("triangle", 660, 880, 0.18, 0.22),
   shot: () => tone("square", 880, 220, 0.08, 0.1),
   hit: () => tone("square", 240, 120, 0.05, 0.12),
   rock: () => noise(0.14, 0.3, 1400),
