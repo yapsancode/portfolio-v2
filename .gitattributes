@@ -1,0 +1,2 @@
+src/lib/games/2048/generated/* text eol=lf
+public/wasm/2048/**/*.wasm binary

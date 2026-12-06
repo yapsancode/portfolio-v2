@@ -44,3 +44,4 @@ next-env.d.ts
 CLAUDE.md
 .env*.local
 /output
+/crates/game-2048/target/
