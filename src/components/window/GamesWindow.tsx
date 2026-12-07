@@ -3,6 +3,8 @@
 import PixelIcon from "@/components/desktop/PixelIcon";
 import { useGame } from "@/components/games/olympus/GameContext";
 
+const shortcut = "flex min-w-0 flex-col items-center gap-1 border border-dotted border-transparent p-1 text-center hover:border-win-navy hover:bg-win-navy hover:text-white focus-visible:border-win-navy focus-visible:bg-win-navy focus-visible:text-white focus-visible:outline-none";
+
 export default function GamesWindow() {
   const game = useGame();
 
@@ -20,12 +22,16 @@ export default function GamesWindow() {
           <button
             type="button"
             aria-label="Open olympus.exe"
-            className="flex min-w-0 flex-col items-center gap-1 border border-dotted border-transparent p-1 text-center hover:border-win-navy hover:bg-win-navy hover:text-white focus-visible:border-win-navy focus-visible:bg-win-navy focus-visible:text-white focus-visible:outline-none"
+            className={shortcut}
             onClick={game.open}
           >
             <PixelIcon name="olympus" size={48} />
             <span className="font-pixel text-base leading-none">olympus.exe</span>
           </button>
+          <a href="/games/2048" aria-label="Open 2048.exe" className={shortcut}>
+            <span aria-hidden="true" className="size-12 bg-[url('/2048-icon.svg')] bg-contain bg-no-repeat" />
+            <span className="font-pixel text-base leading-none">2048.exe</span>
+          </a>
         </div>
       </div>
     </div>

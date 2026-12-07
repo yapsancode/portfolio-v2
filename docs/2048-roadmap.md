@@ -3,9 +3,38 @@
 | Milestone | Status | Acceptance |
 | --- | --- | --- |
 | M1 · WASM delivery | Approved at `5295e40` | A production browser route executes a pinned Rust build. The homepage, Games folder, and Olympus load zero puzzle assets. |
-| M2 · Rules and replay | Verified locally, ready for review | Native and production-served WASM match every frame of the three frozen replays, including a restored win and a terminal board. |
-| M3 · Playable portfolio route | Pending | Replace the delivery probe with the board. Add the `2048.exe` Games shortcut, scoped keyboard/swipe input, animation, restart confirmation, autosave, and personal best. |
-| M4 · Release checks | Pending | Exercise short screens, reduced motion, rapid input, reloads, and Olympus regressions. Verify a Vercel preview when its database isolation is established. |
+| M2 · Rules and replay | Approved at `3515060` | Native and production-served WASM match every frame of the three frozen replays, including a restored win and a terminal board. |
+| M3 · Playable portfolio route | Verified locally, awaiting manual gameplay review | Play through the Games shortcut or direct route with keyboard or touch. Resume after refresh, acknowledge a win, and restart with the personal best intact. |
+| M4 · Feel and release checks | Pending | Tune animation and mobile feel after manual review. Verify a Vercel preview once its database isolation is established. |
+
+## M3 playable build
+
+Open [2048 on the local production server](http://127.0.0.1:42048/games/2048) or launch `2048.exe` from [the Games folder](http://127.0.0.1:42048/games). The board takes keyboard focus on entry. Use arrows, WASD, or a swipe. **Back to Games** returns to the folder. Restarting an active run requires confirmation.
+
+The route creates one WASM engine from a Rust-validated save or a browser-generated 32-bit seed. Every accepted input synchronously commits the snapshot and personal best before React renders the transition. Restart reuses the instance and unmount releases it. Separate storage keys are `portfolio.2048.run.v1` and `portfolio.2048.best.v1`. A damaged run starts fresh and preserves a valid best. If storage is blocked, a notice explains that progress lasts for the visit.
+
+### Production verification
+
+| Check | Result |
+| --- | --- |
+| Entry and rapid input | Initial keyboard focus worked. A mixed sequence of rapid arrows, WASD, and repeated directions produced the exact native Rust snapshot, including RNG state. Refresh restored it. |
+| End states | Played the winning move from the seed-0 fixture, refreshed the pending-win dialog, continued, and matched the next native frame. Played the terminal move from the game-over fixture, refreshed it, and started a new run. |
+| Restart and storage | Cancelling preserved the whole run. Confirming generated a fresh seed and retained the best. A malformed save retained a valid best. Gameplay also worked with storage access denied from first load. |
+| Mobile and sizing | Four browser-generated touch swipes matched Rust move by move. Tested 320×568, 390×844, 667×320, and 320×300 CSS pixels. The square board fit horizontally. On the short viewport, a swipe on the board moved tiles and a swipe just outside scrolled the page. A ten-digit tile and eleven-digit scores fit at 320 pixels wide. |
+| Portfolio integration | Used both Games shortcuts, returned from 2048, and entered the Olympus guest flight canvas. Fresh home, Games, and Olympus visits fetched zero puzzle JS chunks or WASM. The 2048 route loaded the UI, bindings, stylesheet, and binary. |
+| Build and regressions | Production Next.js build and TypeScript passed. All three native/WASM replay fixtures passed. Olympus game tests returned 100 passes and one skip. Lint retained the existing Open Graph image warning. |
+
+The [desktop capture](2048/m3-desktop.png) and [mobile capture](2048/m3-mobile.png) show the same played run at score 660 after 83 moves. Mobile verification used Chromium touch emulation. Physical device feel and advanced merge timing remain for M4. Verification stayed local.
+
+| Production asset | Bytes on disk | Local gzip bytes |
+| --- | ---: | ---: |
+| Playable route JS | 8,113 | 3,007 |
+| WASM binding JS chunk | 5,321 | 1,964 |
+| Game stylesheet | 6,707 | 1,989 |
+| Rust WASM | 104,525 | 45,320 |
+| Shortcut and title-bar icon | 395 | 233 |
+
+These measurements exclude shared Next.js runtime, portfolio CSS, and fonts.
 
 ## Engine and replay contract
 
@@ -17,7 +46,7 @@ The generated TypeScript bindings expose `new Engine(seed)`, `step(Direction)`, 
 
 Snapshot v1 stores its format and rules versions, seed, RNG state, board, accepted move count, score, and win acknowledgement. Restore checks types, size, board shape, powers of two, tile mass, score, initial seed state, and win consistency. Score validation uses the fact that every merge raises the sum of `tile × (log2(tile) − 1)` by the merged value, while each spawned four contributes four unearned points. Tile/move/score overflow aborts the move before any mutation. Valid board mass bounds score and move count within JavaScript's exact integer range.
 
-Snapshots support local recovery. A future score validator must replay the seed and inputs under the recorded rules version to establish provenance. The browser currently serves a fixed-seed diagnostic. M3 owns interaction, storage, and animation.
+Snapshots support local recovery. A future score validator must replay the seed and inputs under the recorded rules version to establish provenance.
 
 ## M2 verification
 
@@ -50,7 +79,7 @@ The route imports the JS bindings in a client effect, then initializes them with
 
 1. Install npm dependencies with `npm ci`. For a Rust rebuild, enter `crates/game-2048` so rustup reads the local toolchain pin. Install the matching CLI with `cargo install wasm-bindgen-cli --version 0.2.105 --locked`, then run `cargo test --locked --all-targets`. Repeat with `--release` for optimized arithmetic checks.
 2. From the repository root, run `npm run wasm:2048 -- --check` to rebuild and compare all three generated files byte for byte. To refresh them after a source change, run `npm run wasm:2048`. The script accepts `WASM_BINDGEN` for an explicit CLI executable and `CARGO_TARGET_DIR` for a fresh build directory.
-3. Run `npm run build`, then `npm run start -- --hostname 127.0.0.1 --port 42048`. Open `/games/2048`. Expect **Seed 2048 · 4 moves · score 8**. In another shell run `npm run test:2048:replay`. This fetches the binary over HTTP, checks its MIME type, and compares events and snapshots against the native runner and frozen fixtures.
+3. Run `npm run build`, then `npm run start -- --hostname 127.0.0.1 --port 42048`. Open `/games/2048` and move immediately or resume the saved run. In another shell run `npm run test:2048:replay`. This fetches the binary over HTTP, checks its MIME type, and compares events and snapshots against the native runner and frozen fixtures.
 4. Identify the JS binding chunk by searching built JS for `engine_acknowledgeWin`. On fresh visits to `/`, `/games`, and `/games/olympus`, inspect requests for that chunk and the binary. Both counts should be zero.
 
 ## M1 evidence
