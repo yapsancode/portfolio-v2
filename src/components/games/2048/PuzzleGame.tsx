@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { Direction, Engine, GameStatus, MoveResult, Snapshot } from "@/lib/games/2048/generated/engine";
 import { openRun, randomSeed, saveRun } from "@/lib/games/2048/storage";
+import { PuzzleSound } from "@/lib/games/2048/sound";
+import { presentTiles, type Tile } from "./tiles";
 import Board, { type Heading } from "./Board";
 import styles from "./puzzle.module.css";
 
-type View = { snapshot: Snapshot; status: GameStatus; best: number; turn?: MoveResult };
+type View = { snapshot: Snapshot; status: GameStatus; best: number; turn?: MoveResult; tiles: Tile[] };
 type Session = { engine: Engine; directions: typeof Direction; best: number };
 type Prompt = "restart" | "won" | "gameOver";
 
-function GamePrompt({ kind, score, cancel, restart, resume }: {
+function GamePrompt({ kind, score, cancel, restart, resume, animate }: {
+  animate: boolean;
   kind: Prompt; score: number; cancel: () => void; restart: () => void; resume: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -20,7 +23,7 @@ function GamePrompt({ kind, score, cancel, restart, resume }: {
     return () => dialog.close();
   }, []);
   const title = { restart: "Start a new game?", won: "You reached 2048!", gameOver: "Game over" }[kind];
-  return <dialog ref={ref} className={`win-window bevel-out ${styles.dialog}`} aria-labelledby="prompt-title"
+  return <dialog ref={ref} className={`win-window bevel-out ${styles.dialog}`} aria-labelledby="prompt-title" data-arrival={animate ? kind : undefined}
     onCancel={e => { e.preventDefault(); if (kind === "restart") cancel(); }}>
     <div className="win-titlebar">2048.exe</div>
     <div className={styles.dialogBody}>
@@ -45,13 +48,16 @@ export default function PuzzleGame() {
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
+  const sound = useRef<PuzzleSound | null>(null);
+  const [muted, setMuted] = useState(false);
 
   function publish(current: Session, turn?: MoveResult) {
     const snapshot = current.engine.snapshot();
     const { best, saved } = saveRun(snapshot, current.best);
     current.best = best;
     if (!saved) setNotice("Storage unavailable. Progress lasts for this visit.");
-    setView({ snapshot, status: current.engine.status, best, turn });
+    const status = current.engine.status;
+    setView(previous => ({ snapshot, status, best, turn, tiles: presentTiles(snapshot, turn, previous?.tiles) }));
   }
   useEffect(() => {
     let disposed = false;
@@ -64,6 +70,8 @@ export default function PuzzleGame() {
         const { engine, notice } = openRun(bindings.Engine);
         const current = { engine, directions: bindings.Direction, best: 0 };
         session.current = current;
+        sound.current = new PuzzleSound();
+        setMuted(sound.current.muted);
         setNotice(notice);
         publish(current);
         if (document.activeElement === document.body) board.current?.focus({ preventScroll: true });
@@ -76,16 +84,22 @@ export default function PuzzleGame() {
       disposed = true;
       session.current?.engine.free();
       session.current = null;
+      sound.current?.close();
+      sound.current = null;
     };
   }, []);
 
   const prompt = confirm ? "restart" : view?.status === "playing" ? undefined : view?.status;
   function move(heading: Heading) {
     const current = session.current;
-    if (!current || prompt || failed) return;
+    if (!current || prompt || failed || current.engine.status !== "playing") return;
+    sound.current?.unlock();
     try {
       const turn = current.engine.step(current.directions[heading]);
-      if (turn.changed) publish(current, turn);
+      if (turn.changed) {
+        publish(current, turn);
+        sound.current?.play(turn, turn.status);
+      }
     } catch {
       setNotice("This move could not be completed. Try another direction or start a new game.");
     }
@@ -102,7 +116,13 @@ export default function PuzzleGame() {
   }
   function resume() {
     const current = session.current;
-    if (current?.engine.acknowledgeWin()) publish(current);
+    if (current?.engine.acknowledgeWin()) {
+      publish(current);
+      if (current.engine.status === "gameOver") {
+        sound.current?.unlock();
+        sound.current?.play({ merges: [] }, "gameOver");
+      }
+    }
     focusBoard();
   }
   const snapshot = view?.snapshot;
@@ -115,7 +135,9 @@ export default function PuzzleGame() {
         <div className={styles.header}>
           <h1 id="game-title">2048</h1>
           <dl className={styles.scores}>
-            <div><dt>Score</dt><dd>{(snapshot?.score ?? 0).toLocaleString()}</dd></div>
+            <div><dt>Score</dt><dd>{(snapshot?.score ?? 0).toLocaleString()}
+              {!!view?.turn?.scoreDelta && <span key={snapshot?.moves} className={styles.delta} aria-hidden="true">+{view.turn.scoreDelta}</span>}
+            </dd></div>
             <div><dt>Best</dt><dd>{(view?.best ?? 0).toLocaleString()}</dd></div>
           </dl>
         </div>
@@ -123,7 +145,7 @@ export default function PuzzleGame() {
           <p>Merge equal tiles to reach <strong>2048.</strong></p>
           <button type="button" disabled={!view} className={styles.button} onClick={() => setConfirm(true)}>New Game</button>
         </div>
-        <Board boardRef={board} snapshot={snapshot} turn={view?.turn} onMove={move} />
+        <Board boardRef={board} snapshot={snapshot} tiles={view?.tiles ?? []} onMove={move} unlock={() => sound.current?.unlock()} />
         <p id="puzzle-controls" className={styles.controls}>
           <span className={styles.keyboardHint}><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to move</span>
           <span className={styles.touchHint}>Swipe the board to move</span>
@@ -133,10 +155,14 @@ export default function PuzzleGame() {
       </div>
       <footer className={styles.footer}>
         <a href="/games"><span aria-hidden="true">← </span>Back to Games</a>
+        <button type="button" className={styles.sound} disabled={!view} aria-label="Mute sound" aria-pressed={muted}
+          onClick={() => { if (sound.current) setMuted(sound.current.toggle()); focusBoard(); }}>
+          Sound {muted ? "off" : "on"}
+        </button>
         <span>{(snapshot?.moves ?? 0).toLocaleString()} moves</span>
       </footer>
     </section>
-    {prompt && <GamePrompt key={prompt} kind={prompt} score={snapshot?.score ?? 0}
+    {prompt && <GamePrompt key={prompt} kind={prompt} animate={!!view?.turn && prompt !== "restart"} score={snapshot?.score ?? 0}
       cancel={() => { setConfirm(false); focusBoard(); }} resume={resume}
       restart={prompt === "won" ? () => setConfirm(true) : restart} />}
   </main>;

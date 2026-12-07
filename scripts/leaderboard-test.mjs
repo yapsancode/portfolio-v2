@@ -97,8 +97,9 @@ try {
     validation.checkHaul({ score: 19040, durationMs: 47267, outcome: "won" }, 1);
     validation.checkHaul({ score: 18280, durationMs: 20433, outcome: "won" }, 1);
     validation.checkHaul({ score: 16850, durationMs: 18550, outcome: "won" }, 4);
-    assert.equal(validation.maxHaul(1, 20000), 37000);
-    assert.equal(validation.maxHaul(2, 20000), 38000);
+    // The current desktop has nine breakable windows and six collectible icons.
+    assert.equal(validation.maxHaul(1, 20000), 36850);
+    assert.equal(validation.maxHaul(2, 20000), 37850);
     assert.equal(validation.maxHaul(1, 3600000), 100000);
   });
   await test("reject cross-origin, oversized and malformed requests before database access", async () => {

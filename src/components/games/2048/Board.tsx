@@ -1,6 +1,7 @@
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from "react";
 import { useRef } from "react";
-import type { Direction, MoveResult, Snapshot } from "@/lib/games/2048/generated/engine";
+import type { Direction, Snapshot } from "@/lib/games/2048/generated/engine";
+import type { Tile } from "./tiles";
 import styles from "./puzzle.module.css";
 
 export type Heading = keyof typeof Direction;
@@ -10,10 +11,11 @@ const keys: Record<string, Heading | undefined> = {
 };
 const empty = Array<number>(16).fill(0);
 
-export default function Board({ boardRef, snapshot, turn, onMove }: {
+export default function Board({ boardRef, snapshot, tiles, onMove, unlock }: {
   boardRef: RefObject<HTMLDivElement | null>;
   snapshot?: Snapshot;
-  turn?: MoveResult;
+  tiles: Tile[];
+  unlock: () => void;
   onMove: (heading: Heading) => void;
 }) {
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -27,43 +29,40 @@ export default function Board({ boardRef, snapshot, turn, onMove }: {
     }
   }
   function start(e: PointerEvent<HTMLDivElement>) {
-    if (!e.isPrimary || e.button !== 0) { gesture.current = null; return; }
+    if (!e.isPrimary || e.button !== 0) return;
+    unlock();
     e.currentTarget.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
     gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
-  function finish(e: PointerEvent) {
+  function swipe(e: PointerEvent) {
     const start = gesture.current;
-    gesture.current = null;
     if (!start || start.id !== e.pointerId) return;
     const x = e.clientX - start.x, y = e.clientY - start.y;
-    if (Math.max(Math.abs(x), Math.abs(y)) < 18) return;
+    const major = Math.max(Math.abs(x), Math.abs(y));
+    if (major < 14 || (major < 28 && major < 1.2 * Math.min(Math.abs(x), Math.abs(y)))) return;
+    gesture.current = null;
     onMove(Math.abs(x) > Math.abs(y) ? (x < 0 ? "Left" : "Right") : (y < 0 ? "Up" : "Down"));
+  }
+  function cancel(e: PointerEvent) {
+    if (gesture.current?.id === e.pointerId) gesture.current = null;
   }
 
   return (
     <div ref={boardRef} className={styles.board} role="group" aria-label="2048 board"
       aria-describedby="puzzle-controls" tabIndex={0} onKeyDown={keyDown}
-      onPointerDown={start} onPointerUp={finish} onPointerCancel={() => { gesture.current = null; }}
-      onLostPointerCapture={() => { gesture.current = null; }}>
-      {(snapshot?.board ?? empty).map((value, i) => {
-        const from = turn?.slides.find(slide => slide.to === i)?.from;
-        const merged = turn?.merges.some(merge => merge.to === i);
-        const animation = turn?.spawn?.at === i ? styles.spawn : merged ? styles.merge : from !== undefined ? styles.slide : "";
-        const motion: CSSProperties & Record<`--${string}`, number> = { "--digits": String(value).length };
-        if (from !== undefined) {
-          motion["--dx"] = from % 4 - i % 4;
-          motion["--dy"] = (from >> 2) - (i >> 2);
-        }
-        return (
-          <div key={i} className={styles.cell}>
-            <span className="sr-only">Row {(i >> 2) + 1}, column {i % 4 + 1}, {value || "empty"}. </span>
-            {value > 0 && <span key={`${snapshot?.seed}-${snapshot?.moves}`} aria-hidden="true"
-              className={`${styles.tile} ${animation}`} data-value={value}
-              style={motion}>{value}</span>}
-          </div>
-        );
-      })}
+      onPointerDown={start} onPointerMove={swipe}
+      onPointerUp={e => { if (e.isPrimary) unlock(); swipe(e); cancel(e); }}
+      onPointerCancel={cancel} onLostPointerCapture={cancel}>
+      {(snapshot?.board ?? empty).map((value, i) => <div key={i} className={styles.cell}>
+        <span className="sr-only">Row {(i >> 2) + 1}, column {i % 4 + 1}, {value || "empty"}. </span>
+      </div>)}
+      <div key={snapshot?.seed} aria-hidden="true" className={styles.tiles}>
+        {tiles.map(({ id, at, value, effect }) => <div key={id} className={styles.position}
+          style={{ "--x": at % 4, "--y": at >> 2, "--digits": String(value).length } as CSSProperties}>
+          <span className={styles.tile} data-value={value} data-effect={effect}>{value}</span>
+        </div>)}
+      </div>
     </div>
   );
 }

@@ -4,8 +4,19 @@
 | --- | --- | --- |
 | M1 · WASM delivery | Approved at `5295e40` | A production browser route executes a pinned Rust build. The homepage, Games folder, and Olympus load zero puzzle assets. |
 | M2 · Rules and replay | Approved at `3515060` | Native and production-served WASM match every frame of the three frozen replays, including a restored win and a terminal board. |
-| M3 · Playable portfolio route | Verified locally, awaiting manual gameplay review | Play through the Games shortcut or direct route with keyboard or touch. Resume after refresh, acknowledge a win, and restart with the personal best intact. |
-| M4 · Feel and release checks | Pending | Tune animation and mobile feel after manual review. Verify a Vercel preview once its database isolation is established. |
+| M3 · Playable portfolio route | Deployed at `38be81a`; phone gameplay reviewed | Games shortcut, keyboard, touch, refresh, win continuation and restart with best retained were rechecked against the live M3 build. |
+| M4 · Game feel, polish & hardening | Automated acceptance passed locally; physical-device review follows deployment | Event-driven motion, gesture-activated sound, rapid input, reduced motion, save compatibility and route isolation. |
+
+## M4 verification
+
+Rust supplies every slide, merge, spawn, score delta and status. The presentation layer gives tiles stable identities so a second swipe can redirect an in-flight CSS transform. Both merge sources travel before the result appears. The snapshot and best score are committed synchronously on each accepted move. The v2 binary, v1 save format and both M3 storage keys are unchanged. Sound uses short Web Audio tones and a separate mute preference.
+
+- The browser suite compares rapid keyboard input and touch input with native Rust. It checks the rendered board, reloads during an active merge, confirms reduced-motion behavior, and exercises all five sound cues, blocked moves, mute, win, continuation, game over, invalid saves and blocked storage. A real M3 run at 23 moves and score 144 restored byte-for-byte.
+- The home desktop, Games folder and Olympus guest flight loaded zero puzzle JS, puzzle CSS or WASM assets. The direct puzzle route fetched each expected asset. Native debug and release each passed 12 tests. All 1,164 native/WASM replay inputs matched. Olympus passed 100 tests with one existing skip, and all 24 leaderboard checks passed after correcting two stale test expectations for the six-icon desktop.
+- On a 390 × 844 CSS pixel viewport at 2× pixel density, headless Chrome 158 on Windows sampled frame callbacks over 100 replay moves at ten inputs per second. At normal CPU speed the mean was 144.00 callbacks/s, p95 7.2 ms, maximum 7.4 ms (1,469 intervals). At 4× CPU slowdown the mean was 132.63/s, p95 13.9 ms, maximum 27.8 ms (1,353 intervals, one above 25 ms). Physical presentation and speaker response require a phone.
+- To repeat, start the production build, make `playwright-core` and Chrome available to the test runner, then run `node scripts/test-2048-browser.mjs http://127.0.0.1:42048 --measure`. The optional `M3_SAVE_FILE` points to a JSON array of the two original localStorage strings (run, best). The test uses disposable browser contexts.
+- On a phone, open the deployed game in the same browser used for M3. Check the resumed board and best, swipe twice before the tiles settle, and toggle Sound off and on across refreshes. Refresh immediately after a merge and try another move. Enable the system's Reduce Motion setting and repeat.
+- Pre-M4 production rollback target: `dpl_8KLNWTeMDMLXZxJ1zjEhmzPB2Fgj`, source `38be81a05bc0f2a0da95dfd98993d1b0f1731cb3`. From the linked project, run `vercel rollback dpl_8KLNWTeMDMLXZxJ1zjEhmzPB2Fgj`.
 
 ## M3 playable build
 
