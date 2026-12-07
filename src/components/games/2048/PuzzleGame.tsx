@@ -102,8 +102,9 @@ export default function PuzzleGame() {
     try {
       const turn = current.engine.step(current.directions[heading]);
       if (turn.changed) {
+        // Queue the attack before synchronous storage, which can stall on phones.
+        try { sound.current?.play(turn, turn.status); } catch { /* Audio is optional. */ }
         publish(current, turn);
-        sound.current?.play(turn, turn.status);
       }
     } catch {
       setNotice("This move could not be completed. Try another direction or start a new game.");

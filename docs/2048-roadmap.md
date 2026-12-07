@@ -9,6 +9,10 @@
 
 ## M4 verification
 
+After the first phone review, touch slides were extended from 92 to 175 ms. In an isolated touch-Chrome sample of the same Rust merge, 90% of tile travel took 116 ms versus 55 ms before tuning. The merge pulse peaks at 1.14× tile size on touch. The two-note merge cue lasts 75 ms on both desktop and mobile. Its notes start 20 ms apart and reach peak gain in 2 ms. These audio timings describe synthesis; device output latency depends on the browser and audio hardware.
+
+The browser suite now seeks a real touch transition to its midpoint, checks the on-screen tile position, and measures the scheduled interval between merge tones. The rollback point for this tuning pass is `3762a88`, Vercel deployment `dpl_9m8oCXfcT1uXatzbRhVmEK2eRbg2`.
+
 Rust supplies every slide, merge, spawn, score delta and status. The presentation layer gives tiles stable identities so a second swipe can redirect an in-flight CSS transform. Both merge sources travel before the result appears. The snapshot and best score are committed synchronously on each accepted move. The v2 binary, v1 save format and both M3 storage keys are unchanged. Sound uses short Web Audio tones and a separate mute preference.
 
 - The browser suite compares rapid keyboard input and touch input with native Rust. It checks the rendered board, reloads during an active merge, confirms reduced-motion behavior, and exercises all five sound cues, blocked moves, mute, win, continuation, game over, invalid saves and blocked storage. A real M3 run at 23 moves and score 144 restored byte-for-byte.

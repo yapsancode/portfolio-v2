@@ -20,9 +20,13 @@ async function check(browser) {
   // Observe actual Web Audio scheduling while retaining the browser's activation policy.
   await page.addInitScript(() => {
     window.playedNotes = [];
+    window.noteTimes = [];
     const schedule = AudioParam.prototype.setValueAtTime;
     AudioParam.prototype.setValueAtTime = function (value, time) {
-      if (value >= 100) window.playedNotes.push(value);
+      if (value >= 100) {
+        window.playedNotes.push(value);
+        window.noteTimes.push(time);
+      }
       return schedule.call(this, value, time);
     };
   });
@@ -51,6 +55,28 @@ async function check(browser) {
   const cdp = await ctx.newCDPSession(page);
   const box = await board.boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  // Seek the actual touch slide to its midpoint and verify tile displacement on screen.
+  const moving = board.locator("[data-value]").first().locator("..");
+  const startLeft = (await moving.boundingBox()).x;
+  const endLeft = (await board.locator(":scope > div").nth(8).boundingBox()).x;
+  await board.evaluate(el => el.addEventListener("transitionrun", e => {
+    if (e.propertyName !== "transform") return;
+    const positions = el.querySelectorAll("[data-value]");
+    const travel = positions[0].parentElement.getAnimations().find(a => a.transitionProperty === "transform");
+    if (!travel) return;
+    const duration = travel.effect.getTiming().duration;
+    travel.pause();
+    travel.currentTime = duration / 2;
+    el.dataset.midTravel = String(duration);
+  }, { once: true }));
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 52, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForSelector("[data-mid-travel]");
+  assert.ok(Number(await board.getAttribute("data-mid-travel")) >= 150);
+  const fraction = (startLeft - (await moving.boundingBox()).x) / (startLeft - endLeft);
+  assert.ok(fraction > .25 && fraction < .85, `Touch slide midpoint: ${fraction}`);
+  await restore(delivery[0][1]);
   // Withhold intermediate samples from the board to exercise a swipe seen only on lift.
   await board.evaluate(el => el.addEventListener("pointermove", e => e.stopImmediatePropagation(), { capture: true, once: true }));
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -85,7 +111,7 @@ async function check(browser) {
   const winning = frames(fixtures[2]);
   const audioCases = [
     [terminal, fixtures[1], t => !t.changed, []],
-    [terminal, fixtures[1], t => t.changed && !t.merges.length, [174]],
+    [terminal, fixtures[1], t => t.changed && !t.merges.length, [330]],
     [terminal, fixtures[1], t => t.merges.length && t.merges.every(m => m.value < 128), [294, 392]],
     [winning, fixtures[2], t => t.status === "playing" && t.merges.some(m => m.value >= 128), [392, 523]],
     [winning, fixtures[2], t => t.status === "won", [392, 494, 587]],
@@ -97,6 +123,10 @@ async function check(browser) {
     await board.press(keys[fixture.moves[i - 1]]);
     if (notes.length) await page.waitForFunction(() => window.playedNotes.length > 0);
     assert.deepEqual(await page.evaluate(() => window.playedNotes), notes);
+    if (notes.length === 2 && trace[i][0].status === "playing") {
+      const gap = await page.evaluate(() => (window.noteTimes[1] - window.noteTimes[0]) * 1000);
+      assert.ok(gap > 0 && gap <= 25, `Merge notes are ${gap} ms apart`);
+    }
   }
   const merging = terminal.findIndex(([turn]) => turn?.merges.length);
   await restore(terminal[merging - 1][1]);
@@ -128,7 +158,7 @@ async function check(browser) {
   }, inputs);
   assert.deepEqual(await saved(), terminal[inputs.length][1]);
   // Verify the visual board independently of storage after interrupted transitions settle.
-  await page.waitForTimeout(250);
+  await board.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
   const visible = await board.evaluate(el => {
     const cells = Array.from(el.children).slice(0, 16).map(e => e.getBoundingClientRect());
     const board = Array(16).fill(0);

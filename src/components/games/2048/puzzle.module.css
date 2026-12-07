@@ -54,7 +54,7 @@
   position: absolute; top: 0; left: 0; width: calc((100% - 3 * var(--gap)) / 4); height: calc((100% - 3 * var(--gap)) / 4);
   container-type: inline-size;
   transform: translate3d(calc(var(--x) * (100% + var(--gap))), calc(var(--y) * (100% + var(--gap))), 0);
-  transition: transform var(--travel) cubic-bezier(.2,.65,.3,1);
+  transition: transform var(--travel) var(--glide, cubic-bezier(.2,.65,.3,1));
 }
 .tile {
   position: absolute; inset: 0; display: grid; place-items: center; color: #fcf4d8; background: #313648;
@@ -74,11 +74,23 @@
 .tile[data-value="1024"] { background: #4c526f; }
 .tile[data-value="2048"] { background: #f2c44c; color: #352e18; }
 .tile[data-effect="consumed"] { animation: consume var(--travel) step-end both; }
-.tile[data-effect="merge"] { animation: merge 130ms var(--travel) ease-out backwards; }
-.tile[data-effect="spawn"] { animation: spawn 105ms 65ms ease-out backwards; }
+.tile[data-effect="merge"] { animation: merge var(--pop-duration, 130ms) var(--travel) ease-out backwards; }
+.tile[data-effect="spawn"] { animation: spawn var(--spawn-duration, 105ms) var(--spawn-delay, 65ms) ease-out backwards; }
 @keyframes consume { from { opacity: 1; } to { opacity: 0; } }
-@keyframes merge { 0% { opacity: 0; } 1% { opacity: 1; } 35% { transform: scale(1.075); } }
-@keyframes spawn { from { transform: scale(.84); opacity: 0; } }
+@keyframes merge { 0% { opacity: 0; } 1% { opacity: 1; } 35% { transform: scale(var(--pop-scale, 1.075)); } }
+@keyframes spawn { from { transform: scale(var(--spawn-scale, .84)); opacity: 0; } }
+@media (pointer: coarse) {
+  .board {
+    --travel: 175ms;
+    --glide: cubic-bezier(.32,.22,.3,1);
+    --pop-duration: 160ms;
+    --pop-scale: 1.14;
+    --spawn-scale: .64;
+    --spawn-duration: 130ms;
+    --spawn-delay: var(--travel);
+  }
+  .desktop { --outcome-delay: 230ms; }
+}
 .scores dd { position: relative; }
 .delta {
   position: absolute; right: 0; top: 100%; z-index: 1; pointer-events: none;
@@ -86,9 +98,9 @@
   animation: score 380ms ease-out both;
 }
 @keyframes score { from { transform: translateY(5px); } 55% { opacity: 1; } to { opacity: 0; transform: translateY(-2px); } }
-.dialog[data-arrival="won"][open] { animation: victory 180ms 130ms ease-out backwards; }
-.dialog[data-arrival="gameOver"][open] { animation: settle 160ms 120ms ease-out backwards; }
-.dialog[data-arrival][open]::backdrop { animation: settle 160ms 120ms ease-out backwards; }
+.dialog[data-arrival="won"][open] { animation: victory 180ms var(--outcome-delay, 130ms) ease-out backwards; }
+.dialog[data-arrival="gameOver"][open] { animation: settle 160ms var(--outcome-delay, 120ms) ease-out backwards; }
+.dialog[data-arrival][open]::backdrop { animation: settle 160ms var(--outcome-delay, 120ms) ease-out backwards; }
 @keyframes victory { from { opacity: 0; transform: translateY(5px) scale(.98); } }
 @keyframes settle { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

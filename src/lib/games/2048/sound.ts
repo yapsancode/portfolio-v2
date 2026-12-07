@@ -3,7 +3,7 @@ import type { GameStatus, MoveResult } from "./generated/engine";
 const preference = "portfolio.2048.muted.v1";
 type Cue = "slide" | "merge" | "high" | "won" | "gameOver";
 const notes: Record<Cue, number[]> = {
-  slide: [174], merge: [294, 392], high: [392, 523], won: [392, 494, 587], gameOver: [262, 196],
+  slide: [330], merge: [294, 392], high: [392, 523], won: [392, 494, 587], gameOver: [262, 196],
 };
 
 export class PuzzleSound {
@@ -30,7 +30,7 @@ export class PuzzleSound {
     try {
       const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Audio) return;
-      const ctx = this.context ??= new Audio();
+      const ctx = this.context ??= new Audio({ latencyHint: "interactive" });
       if (ctx.state !== "running") void ctx.resume().then(() => {
         if (this.context === ctx) this.flush();
       }).catch(() => {});
@@ -59,14 +59,16 @@ export class PuzzleSound {
     bus.connect(ctx.destination);
     const sequence = notes[cue];
     sequence.forEach((hz, i) => {
-      const start = now + i * (cue === "slide" ? 0 : 0.048);
-      const end = start + (cue === "slide" ? 0.045 : 0.095);
+      const ending = cue === "won" || cue === "gameOver";
+      const start = now + i * (ending ? 0.034 : 0.020);
+      const end = start + (cue === "slide" ? 0.034 : ending ? 0.072 : 0.055);
       const osc = ctx.createOscillator();
       const amp = ctx.createGain();
+      osc.type = "triangle";
       osc.frequency.setValueAtTime(hz, start);
-      if (cue === "slide") osc.frequency.exponentialRampToValueAtTime(125, end);
+      if (cue === "slide") osc.frequency.exponentialRampToValueAtTime(215, end);
       amp.gain.setValueAtTime(0.0001, start);
-      amp.gain.exponentialRampToValueAtTime(cue === "slide" ? 0.035 : 0.055, start + 0.007);
+      amp.gain.linearRampToValueAtTime(cue === "slide" ? 0.075 : 0.095, start + 0.002);
       amp.gain.exponentialRampToValueAtTime(0.0001, end);
       osc.connect(amp).connect(bus);
       osc.onended = () => {
