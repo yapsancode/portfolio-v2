@@ -10,7 +10,7 @@ export class PuzzleSound {
   muted = false;
   private context?: AudioContext;
   private envelope?: GainNode;
-  private pending?: { cue: Cue; time: number };
+  private pending?: Cue;
 
   constructor() {
     try { this.muted = localStorage.getItem(preference) === "1"; } catch { /* Session preference only. */ }
@@ -31,7 +31,9 @@ export class PuzzleSound {
       const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Audio) return;
       const ctx = this.context ??= new Audio();
-      if (ctx.state !== "running") void ctx.resume().then(() => this.flush()).catch(() => {});
+      if (ctx.state !== "running") void ctx.resume().then(() => {
+        if (this.context === ctx) this.flush();
+      }).catch(() => {});
       else this.flush();
     } catch { /* Audio is optional on restricted browsers. */ }
   }
@@ -40,16 +42,16 @@ export class PuzzleSound {
     if (this.muted) return;
     const cue = status !== "playing" ? status : turn.merges.some(m => m.value >= 128) ? "high"
       : turn.merges.length ? "merge" : "slide";
-    this.pending = { cue, time: performance.now() };
+    this.pending = cue;
     this.flush();
   }
 
   private flush() {
     const ctx = this.context;
     if (!this.pending || !ctx || ctx.state !== "running" || this.muted) return;
-    const { cue, time } = this.pending;
+    const cue = this.pending;
     this.pending = undefined;
-    if (performance.now() - time > 250) return;
+    if (document.hidden) return;
     const now = ctx.currentTime;
     // Fade the preceding cue on interruption so rapid swipes cannot build up volume.
     this.envelope?.gain.setTargetAtTime(0, now, 0.006);

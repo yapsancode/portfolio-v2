@@ -51,6 +51,14 @@ async function check(browser) {
   const cdp = await ctx.newCDPSession(page);
   const box = await board.boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  // Withhold intermediate samples from the board to exercise a swipe seen only on lift.
+  await board.evaluate(el => el.addEventListener("pointermove", e => e.stopImmediatePropagation(), { capture: true, once: true }));
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 52, y }] });
+  assert.deepEqual(await saved(), delivery[0][1]);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  assert.deepEqual(await saved(), delivery[1][1]);
+  await restore(delivery[0][1]);
   for (const [i, [dx, dy]] of [[-56, 0], [0, -56], [56, 0], [0, 56]].entries()) {
     for (const [type, points] of [["touchStart", [{ x, y }]], ["touchMove", [{ x: x + dx, y: y + dy }]], ["touchEnd", []]]) {
       await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
@@ -165,6 +173,41 @@ async function check(browser) {
   await ctx.close();
 }
 
+async function delayedUnlock(browser) {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const NativeAudio = window.AudioContext;
+    window.sounded = 0;
+    window.AudioContext = class extends NativeAudio {
+      get state() { return window.audioReady ? super.state : "suspended"; }
+      async resume() {
+        await super.resume();
+        await new Promise(resolve => setTimeout(resolve, 420));
+        window.audioReady = true;
+      }
+      createOscillator() { window.sounded++; return super.createOscillator(); }
+    };
+  });
+  await page.goto(base + "/games/2048");
+  await page.waitForSelector("[data-value]");
+  const initial = frames(fixtures[0])[0][1];
+  await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [run, initial]);
+  await page.reload();
+  await page.waitForSelector("[data-value]");
+  await page.getByRole("group", { name: "2048 board" }).press("ArrowLeft");
+  await page.waitForFunction(() => window.audioReady);
+  assert.ok(await page.evaluate(() => window.sounded > 0), "First move should sound after delayed audio unlock");
+  await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [run, initial]);
+  await page.reload();
+  await page.waitForSelector("[data-value]");
+  await page.getByRole("group", { name: "2048 board" }).press("ArrowLeft");
+  await page.getByRole("button", { name: "Mute sound" }).click();
+  await page.waitForTimeout(520);
+  assert.equal(await page.evaluate(() => window.sounded), 0, "Mute must cancel a pending unlock cue");
+  await page.close();
+  console.log("PASS first cue after a 420 ms audio unlock and mute during unlock");
+}
+
 async function storage(browser) {
   const page = await browser.newPage();
   await page.goto(base + "/games/2048");
@@ -275,6 +318,7 @@ async function measure(browser, rate) {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     await check(browser);
+    await delayedUnlock(browser);
     await storage(browser);
     await isolation(browser);
     if (process.argv.includes("--measure")) for (const rate of [1, 4]) await measure(browser, rate);

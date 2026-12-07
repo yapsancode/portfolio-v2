@@ -61,6 +61,10 @@ export default function PuzzleGame() {
   }
   useEffect(() => {
     let disposed = false;
+    function onVisibilityChange() {
+      if (document.hidden) sound.current?.close();
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
     async function load() {
       try {
         const bindings = await import("@/lib/games/2048/generated/engine");
@@ -82,6 +86,7 @@ export default function PuzzleGame() {
     void load();
     return () => {
       disposed = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       session.current?.engine.free();
       session.current = null;
       sound.current?.close();
@@ -109,6 +114,7 @@ export default function PuzzleGame() {
     const current = session.current;
     if (!current) return;
     current.engine.restart(randomSeed());
+    sound.current?.close();
     setNotice("");
     setConfirm(false);
     publish(current);
