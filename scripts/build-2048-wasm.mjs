@@ -28,7 +28,7 @@ execFileSync(bindgen, [
 for (const [file, directory] of [
   ["engine.js", "src/lib/games/2048/generated"],
   ["engine.d.ts", "src/lib/games/2048/generated"],
-  ["engine_bg.wasm", "public/wasm/2048/v1"],
+  ["engine_bg.wasm", "public/wasm/2048/v2"],
 ]) {
   const dest = join(root, directory, file);
   const bytes = readFileSync(join(generated, file));

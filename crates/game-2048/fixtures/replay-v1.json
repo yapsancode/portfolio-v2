@@ -1,0 +1,104 @@
+[
+  {
+    "name": "delivery",
+    "seed": 2048,
+    "moves": "LURD",
+    "checkpoint": 2,
+    "final": {
+      "board": [
+        0,
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0,
+        2,
+        4
+      ],
+      "moves": 4,
+      "rngState": 1788460204,
+      "rulesVersion": 1,
+      "score": 8,
+      "seed": 2048,
+      "version": 1,
+      "winAcknowledged": false
+    },
+    "traceSha256": "48521bb353b09411d9783cb8d739642cd011770b9ddf4fdc02a4efecc59fa49e"
+  },
+  {
+    "name": "blocked and terminal",
+    "seed": 4294967295,
+    "moves": "LRRLDDLUULLUDLLDRLRRLRDULRDUUUURDLLLDDLRURDDDLRLUULLDDURLRRUUDLLDRLLRDDDLLRRRRUDLLRRRDUDURRDLURUULRRULRDLULURDRUULRRRLDLDRRDUUUDUDDDDUDURLUDLRDUURULRLUDRDRULDLLUURLDRUDULRLRDUURRURLRDUDDUDDDDDDLDUULDLLRRLRUD",
+    "checkpoint": 27,
+    "final": {
+      "board": [
+        2,
+        4,
+        16,
+        4,
+        4,
+        32,
+        128,
+        2,
+        32,
+        8,
+        64,
+        8,
+        4,
+        64,
+        8,
+        2
+      ],
+      "moves": 173,
+      "rngState": 1339583213,
+      "rulesVersion": 1,
+      "score": 1712,
+      "seed": 4294967295,
+      "version": 1,
+      "winAcknowledged": false
+    },
+    "traceSha256": "c84940059eeb7bb2521e19a87d04e7ce558b186655539303b15956f146bc8d3f"
+  },
+  {
+    "name": "win and continuation",
+    "seed": 0,
+    "moves": "UULULULLUULUUULLLDUUUULLURLLRURRUURRRLULULUULLUUUDUUDUUULLLURURURLULURULUUULUUURRRUUULUUUULRULURRUURUUULULURURRRUURRRRRRULLLULULRLRURUUUUULLUULULUUUULLUURUUUUUULULUUUULULURULULRULURULLRLLLLUULRLRUURUURRULURLRURULRUURUURRURURURURUUURUUURLRUUUUULLLULLUUDULUURUURUULLURRRRUULLLRRRUUUULLLUURURURULLURULULURLULURULULLULUULLLRRULUUUUURLULULLURUULLRUUURLRURULLRULUULUULULLURUUULUUURURRLUUULULLLLLLLLLLRLLLULURRULLURRRLLURUULULLLLRULUURURURLLLLLURRRULURUULURRRRLRLULRURLRLUUURURURLULLULLURUUULLUULRUURUURRRRRRRUUULURUUUURRUUURRRRRRRRULUUUULURULUULURRURUUURRRUULLUULLUUUURURULUUULRLRRUURURLLUUUURURRRLULRRULURURLULRUULURUURURUURRURURRULLRURUUUUULULLURLUURUURURURURLURLULULUULULURLRLRLURRUULULULRULULLLLULULULUULLLLURRULULRURUUULUUULRURRULRRLURURURLLUUULRRULURRLLULURLLURURUUUURUUURLURULLURULRURULULLURURURUULRRURLRUURUUUULLUURUUURUUURRULUURLULURURUULRRURRRRURLRURRLRRRLULULLLLLLLLLULRUUUURURRLRLUULUURUULURUURLUURRUUUUUULURULUULLLULLULLLLURRULULUUUDUUDDUDULURUUR",
+    "checkpoint": 948,
+    "final": {
+      "board": [
+        2048,
+        4,
+        16,
+        8,
+        0,
+        4,
+        8,
+        16,
+        0,
+        16,
+        8,
+        4,
+        2,
+        0,
+        0,
+        2
+      ],
+      "moves": 953,
+      "rngState": 1910909510,
+      "rulesVersion": 1,
+      "score": 20232,
+      "seed": 0,
+      "version": 1,
+      "winAcknowledged": true
+    },
+    "traceSha256": "8c549405baa95083ff0994c48a713b78f6cf95b83f100f6404fd02945c76f03a"
+  }
+]

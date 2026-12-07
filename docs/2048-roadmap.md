@@ -2,12 +2,45 @@
 
 | Milestone | Status | Acceptance |
 | --- | --- | --- |
-| M1 · WASM delivery | Verified locally, ready for review | A production browser route executes a pinned Rust build. The homepage, Games folder, and Olympus load zero puzzle assets. |
-| M2 · Rules and replay | Pending | Native and WASM fixtures agree for the same rules version, initial seed, and ordered moves. Test four directions, consecutive merges, scoring, spawning, invalid moves, win/continue, game over, and snapshot restoration. |
+| M1 · WASM delivery | Approved at `5295e40` | A production browser route executes a pinned Rust build. The homepage, Games folder, and Olympus load zero puzzle assets. |
+| M2 · Rules and replay | Verified locally, ready for review | Native and production-served WASM match every frame of the three frozen replays, including a restored win and a terminal board. |
 | M3 · Playable portfolio route | Pending | Replace the delivery probe with the board. Add the `2048.exe` Games shortcut, scoped keyboard/swipe input, animation, restart confirmation, autosave, and personal best. |
 | M4 · Release checks | Pending | Exercise short screens, reduced motion, rapid input, reloads, and Olympus regressions. Verify a Vercel preview when its database isolation is established. |
 
-## M1 implementation
+## Engine and replay contract
+
+Rules v1 use a row-major array of 16 tile values. Rust consumes equal neighbours in pairs, starting at the edge toward which the player moved. A move result contains the original coordinates and value of each moving tile, the two original sources and resulting value of every merge, the single spawn, score delta, and final status. Coordinates range from 0 to 15. Moving merge participants appear in both event lists. A blocked input returns empty events and preserves the entire snapshot.
+
+New games take an unsigned 32-bit seed. Rust draws an empty-cell index in row-major order, then draws the value (one of ten equiprobable outcomes gives a 4). It uses a full-period counter, a fixed 32-bit mixer and rejection sampling. Starting a game performs this placement twice. Replaying directions automatically acknowledges a pending win immediately before the next input. Acknowledging can reveal game over if the winning spawn exhausted all moves.
+
+The generated TypeScript bindings expose `new Engine(seed)`, `step(Direction)`, `status`, `acknowledgeWin()`, `restart(seed)`, `snapshot()`, `Engine.restore(json)`, and `free()`. Use `JSON.stringify(engine.snapshot())` for persistence. The adapter exposes detached records and leaves all rules in native-testable Rust.
+
+Snapshot v1 stores its format and rules versions, seed, RNG state, board, accepted move count, score, and win acknowledgement. Restore checks types, size, board shape, powers of two, tile mass, score, initial seed state, and win consistency. Score validation uses the fact that every merge raises the sum of `tile × (log2(tile) − 1)` by the merged value, while each spawned four contributes four unearned points. Tile/move/score overflow aborts the move before any mutation. Valid board mass bounds score and move count within JavaScript's exact integer range.
+
+Snapshots support local recovery. A future score validator must replay the seed and inputs under the recorded rules version to establish provenance. The browser currently serves a fixed-seed diagnostic. M3 owns interaction, storage, and animation.
+
+## M2 verification
+
+| Fixture | Seed | Attempted inputs | Accepted moves | Restore after input | Final score |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Delivery | 2048 | 4 | 4 | 2 | 8 |
+| Blocked moves and game over | 4294967295 | 207 | 173 | 27 | 1,712 |
+| Reach 2048 and continue | 0 | 953 | 953 | 948 (win pending) | 20,232 |
+
+The [fixtures](../crates/game-2048/fixtures/replay-v1.json) freeze inputs, final snapshots, and SHA-256 digests of complete native traces. The production-server check compared all 1,164 WASM move results and snapshots with native frames after restoring mid-run in each fixture. A browser run against the same served binary reproduced all three trace digests.
+
+All 12 Rust tests passed in debug and release builds. Randomized checks cover 128 seeded runs, reconstruct each pre-spawn board from animation events, and verify mass, scoring, valid tile values, and unique merge sources. Spawn tests sampled 20,000 initial tiles over 10,000 seeds. The production build, TypeScript, and native Clippy passed. ESLint reported one existing Open Graph image warning.
+
+| Artifact (bytes before compression) | M1 | M2 |
+| --- | ---: | ---: |
+| WASM binary | 912 | 104,525 |
+| Generated JavaScript | 3,247 | 11,930 |
+| Production binding chunk | 1,409 | 4,945 |
+| TypeScript declarations | 1,229 | 2,705 |
+
+The M2 binary includes the rules and JSON snapshot codec. A local gzip measurement was 45,320 bytes. A clean target-directory rebuild reproduced all three generated files. WASM SHA-256 was `be8bd25bab051993e071c043e114da250db99ac8c11c254883944a23f88cf707`. Direct visits to the homepage, Games folder, and Olympus fetched zero puzzle assets. The route fetched its binding chunk and the v2 binary. The v1 asset remains available for M1 clients. Vercel preview stays deferred pending evidence of Neon isolation.
+
+## M1 implementation at the checkpoint
 
 The crate under `crates/game-2048` exposes one pure integer function to both native Rust and WASM. The probe demonstrates deterministic input/output across the boundary. M2 will define the versioned RNG, move format, and replay fixtures. Invalid moves must preserve the RNG state.
 
@@ -15,10 +48,10 @@ The route imports the JS bindings in a client effect, then initializes them with
 
 ## Reproduce locally
 
-1. Install npm dependencies with `npm ci`. For a Rust rebuild, enter `crates/game-2048` so rustup reads the local toolchain pin. Install the matching CLI with `cargo install wasm-bindgen-cli --version 0.2.105 --locked`, then run `cargo test --locked`.
+1. Install npm dependencies with `npm ci`. For a Rust rebuild, enter `crates/game-2048` so rustup reads the local toolchain pin. Install the matching CLI with `cargo install wasm-bindgen-cli --version 0.2.105 --locked`, then run `cargo test --locked --all-targets`. Repeat with `--release` for optimized arithmetic checks.
 2. From the repository root, run `npm run wasm:2048 -- --check` to rebuild and compare all three generated files byte for byte. To refresh them after a source change, run `npm run wasm:2048`. The script accepts `WASM_BINDGEN` for an explicit CLI executable and `CARGO_TARGET_DIR` for a fresh build directory.
-3. Run `npm run build`, then `npm run start -- --hostname 127.0.0.1 --port 42048`. Open `/games/2048`. Expect **Rust returned 262145 for seed 2048.** In the browser Network panel, confirm the binary returns HTTP 200 with `application/wasm`.
-4. Identify the JS binding chunk by searching built JS for `seed_probe` and `instantiateStreaming` in the same file. On fresh visits to `/`, `/games`, and `/games/olympus`, inspect requests for that chunk and the binary. Both counts should be zero. Check that `/olympus` redirects to `/games/olympus`.
+3. Run `npm run build`, then `npm run start -- --hostname 127.0.0.1 --port 42048`. Open `/games/2048`. Expect **Seed 2048 · 4 moves · score 8**. In another shell run `npm run test:2048:replay`. This fetches the binary over HTTP, checks its MIME type, and compares events and snapshots against the native runner and frozen fixtures.
+4. Identify the JS binding chunk by searching built JS for `engine_acknowledgeWin`. On fresh visits to `/`, `/games`, and `/games/olympus`, inspect requests for that chunk and the binary. Both counts should be zero.
 
 ## M1 evidence
 

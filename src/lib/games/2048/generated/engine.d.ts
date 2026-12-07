@@ -1,15 +1,53 @@
 /* tslint:disable */
 /* eslint-disable */
-/**
- * Delivery probe only. The replay rules and random generator start in M2.
- */
-export function seed_probe(seed: number): number;
+export enum Direction {
+  Left = 0,
+  Right = 1,
+  Up = 2,
+  Down = 3,
+}
+
+export type GameStatus = "playing" | "won" | "gameOver";
+/** Row-major tile values. Zero denotes an empty cell. */
+export interface Snapshot {
+    version: number; rulesVersion: number; seed: number; rngState: number;
+    board: number[]; score: number; moves: number; winAcknowledged: boolean;
+}
+export interface MoveResult {
+    changed: boolean; scoreDelta: number; status: GameStatus;
+    slides: { from: number; to: number; value: number }[];
+    merges: { from: [number, number]; to: number; value: number }[];
+    spawn: { at: number; value: number } | null;
+}
+
+
+export class Engine {
+  free(): void;
+  [Symbol.dispose](): void;
+  acknowledgeWin(): boolean;
+  constructor(seed: number);
+  step(direction: Direction): MoveResult;
+  restart(seed: number): void;
+  static restore(json: string): Engine;
+  snapshot(): Snapshot;
+  readonly status: GameStatus;
+}
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
-  readonly seed_probe: (a: number) => number;
+  readonly __wbg_engine_free: (a: number, b: number) => void;
+  readonly engine_acknowledgeWin: (a: number) => number;
+  readonly engine_new: (a: number, b: number) => void;
+  readonly engine_restart: (a: number, b: number, c: number) => void;
+  readonly engine_restore: (a: number, b: number, c: number) => void;
+  readonly engine_snapshot: (a: number, b: number) => void;
+  readonly engine_status: (a: number, b: number) => void;
+  readonly engine_step: (a: number, b: number, c: number) => void;
+  readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
+  readonly __wbindgen_export: (a: number, b: number) => number;
+  readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
 }
 
 export type SyncInitInput = BufferSource | WebAssembly.Module;

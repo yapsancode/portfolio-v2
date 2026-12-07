@@ -9,11 +9,18 @@ export default function DeliveryProbe() {
     let active = true;
     async function run() {
       try {
-        const { default: init, seed_probe } = await import("@/lib/games/2048/generated/engine");
-        await init({ module_or_path: "/wasm/2048/v1/engine_bg.wasm" });
-        const result = seed_probe(2048);
-        if (result !== 262145) throw new Error("Unexpected seed probe result");
-        if (active) setStatus(`Rust returned ${result} for seed 2048.`);
+        const { default: init, Engine, Direction } = await import("@/lib/games/2048/generated/engine");
+        await init({ module_or_path: "/wasm/2048/v2/engine_bg.wasm" });
+        const game = new Engine(2048);
+        try {
+          for (const direction of [Direction.Left, Direction.Up, Direction.Right, Direction.Down]) {
+            game.step(direction);
+          }
+          const { moves, score } = game.snapshot();
+          if (active) setStatus(`Seed 2048 · ${moves} moves · score ${score}`);
+        } finally {
+          game.free();
+        }
       } catch {
         if (active) setStatus("The WebAssembly check failed. Reload to try again.");
       }
