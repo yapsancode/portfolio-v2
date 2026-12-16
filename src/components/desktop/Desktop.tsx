@@ -17,6 +17,8 @@ import { useIconLayout } from "./useIconLayout";
 import { MusicProvider } from "./music";
 import ShootingStar from "./ShootingStar";
 import Taskbar, { TASKBAR_HEIGHT } from "./Taskbar";
+import Buddy, { Summon } from "./buddy/Buddy";
+import { useBuddy } from "./buddy/useBuddy";
 
 // Olympus (the desktop asteroids game) is only downloaded when someone presses Start.
 const OlympusGame = lazy(() => import("@/components/games/olympus/OlympusGame"));
@@ -250,6 +252,11 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
   // While Olympus runs, the desktop under it must not be clickable or focusable.
   const playing = Boolean(game);
 
+  const canSummon = !launch && !shutDown && !playing &&
+    state.activeId !== "games" && state.activeId !== "olympus";
+  const fullWindow = state.windows.some((w) => !w.minimized && (isMobile || w.maximized));
+  const buddy = useBuddy(canSummon, fullWindow || state.activeId === "contact");
+
   useEffect(() => () => leaveGameFullscreen(), []);
 
   const openWindow = (id: WindowId) => {
@@ -398,6 +405,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
               preload
               className="object-cover object-bottom"
             />
+            {buddy.arriving && <Summon />}
           </div>
         </div>
 
@@ -445,6 +453,16 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           </div>
         )}
 
+        {buddy.appearance && (
+          <Buddy
+            appearance={buddy.appearance}
+            onLand={buddy.land}
+            onWake={buddy.wake}
+            onRest={buddy.rest}
+            onWork={() => openWindow("work")}
+          />
+        )}
+
         {game && (
           <Suspense fallback={null}>
             <OlympusGame
@@ -474,6 +492,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
             }))}
             onTaskClick={(id) => dispatch({ type: "TASK_CLICK", id })}
             onOpenIcon={openWindow}
+            onBuddy={canSummon ? buddy.summon : undefined}
             onResetIcons={resetIcons}
             onShutDown={() => setShutDown(true)}
           />

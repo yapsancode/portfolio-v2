@@ -1,0 +1,62 @@
+// The studio's public WhatsApp line. Only the visitor can send the draft.
+const whatsappNumber = "601133506561";
+
+export const buddy = {
+  greeting: "Eh, dah lama kat sini. Nak buat website sendiri ke?",
+  called: [
+    "Ha, panggil aku ke? Nak buat website macam ni jugak?",
+    "Eh, jumpa lagi. Dah dapat idea ke?",
+    "Asyik klik aku je. Nak aku masuk website kau sekali ke?",
+    "Patung besar tu jaga game. Aku jaga bab website. Nak tanya apa?",
+  ],
+  choices: [
+    ["Nak website sendiri", "website"],
+    ["Berapa harga?", "price"],
+    ["Ada idea pelik sikit", "idea"],
+    ["Saja jalan-jalan", "browse"],
+  ],
+  website: "Boleh! Nak buat website untuk apa?",
+  topics: [
+    ["Portfolio sendiri", "portfolio"],
+    ["Kad kahwin digital", "wedding"],
+    ["Bisnes kecil-kecilan", "business"],
+  ],
+  replies: {
+    price: {
+      line: "Murah-murah je, ikut bajet korang la. Kalau ada idea, cerita dulu. Mana tahu boleh ngam.",
+      draft: "Saya nak tanya harga untuk website custom. Boleh kita bincang ikut bajet saya?",
+    },
+    idea: {
+      line: "Haa, yang ni bos aku suka. Website sendiri pun dia letak game. Apa idea kau?",
+      draft: "Saya ada idea pelik sikit untuk website. Boleh saya cerita?",
+    },
+    portfolio: {
+      line: "Satu link untuk kenalkan diri, tunjuk hasil kerja, bagi orang contact kau. Patung macam aku ni optional.",
+      draft: "Saya nak buat website portfolio sendiri. Boleh kita bincang design dan bajet?",
+    },
+    wedding: {
+      line: "Tahniah! Bos aku pernah buat kad yang boleh buka sampul terus kat phone. Nak tengok?",
+      draft: "Saya nak buat kad kahwin digital. Boleh kita bincang design, tarikh dan bajet?",
+      example: { slug: "wedding-invitation", label: "Tengok kad kahwin" },
+    },
+    business: {
+      line: "Nak orang tengok apa kau jual, lepas tu terus order kat WhatsApp? Cuba tengok contoh kedai teh tarik ni.",
+      draft: "Saya nak buat website untuk bisnes kecil saya. Boleh kita bincang fungsi dan bajet?",
+      example: { slug: "tarik-lagi", label: "Tengok contoh kedai" },
+    },
+  },
+  whatsapp: "Jom sembang kat WhatsApp",
+  work: "Nak tengok hasil kerja dulu",
+  later: "Nanti aku fikir dulu",
+  goodbye: {
+    browse: "Okay, jalan-jalan dulu. Kalau nak apa-apa, klik je aku.",
+    later: "Okay, fikir elok-elok. Aku kat sini je, tak boleh pergi mana pun. Aku batu.",
+  },
+} as const;
+
+export type Enquiry = keyof typeof buddy.replies;
+
+export function buddyWhatsApp(topic: Enquiry) {
+  const message = `Hi Isyraf! Saya jumpa Buddy kat website Isyraf. ${buddy.replies[topic].draft}`;
+  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+}
