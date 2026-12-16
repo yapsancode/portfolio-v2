@@ -3,6 +3,7 @@ const whatsappNumber = "601133506561";
 
 export const buddy = {
   greeting: "Eh, masih kat sini? Nak buat website sendiri ke?",
+  disturbed: "Weh, jangan kacau bapak aku. Nanti dia bangun.",
   studio: { invite: "Ada bisnes? Jom ke", domain: "iidevstudio.com" },
   called: [
     "Ha, panggil aku ke? Nak buat website macam ni jugak?",

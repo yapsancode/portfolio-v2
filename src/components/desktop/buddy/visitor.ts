@@ -1,6 +1,18 @@
 const GREETING_MS = 7_000;
-// The jump in Buddy.module.css has a 700ms delay and an 850ms flight.
-const ENTRANCE_MS = 700 + 850;
+// One second each for the eye, the veins and the flight.
+const ENTRANCE_MS = 3_000;
+
+/** Three quick knocks. Don't count stray clicks from earlier in the visit. */
+export function statueKnocks() {
+  const times: number[] = [];
+  return (now: number) => {
+    while (times.length && now - times[0] > 1_500) times.shift();
+    times.push(now);
+    if (times.length < 3) return false;
+    times.length = 0;
+    return true;
+  };
+}
 
 /** Aim for the greeting to be readable seven visible seconds into a visit. */
 export function watchVisitor(onReady: () => void) {

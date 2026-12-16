@@ -17,7 +17,9 @@ import { useIconLayout } from "./useIconLayout";
 import { MusicProvider } from "./music";
 import ShootingStar from "./ShootingStar";
 import Taskbar, { TASKBAR_HEIGHT } from "./Taskbar";
-import Buddy, { Summon } from "./buddy/Buddy";
+import Buddy from "./buddy/Buddy";
+import Guardian from "./buddy/Guardian";
+import guardianStyles from "./buddy/Guardian.module.css";
 import { useBuddy } from "./buddy/useBuddy";
 
 // Olympus (the desktop asteroids game) is only downloaded when someone presses Start.
@@ -383,12 +385,10 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
         <div className="stars" aria-hidden="true" />
         <ShootingStar />
 
-        {/* Wallpaper sculpture (decorative, behind everything else): centred,
-            standing on the taskbar, or on the screen bottom in touch play. */}
+        {/* The guardian stands on the taskbar, or on the screen bottom in touch play. */}
         <div
           className="pointer-events-none absolute inset-x-0 top-0 z-0 flex items-end justify-center"
           style={{ bottom: touchGame ? 0 : TASKBAR_HEIGHT }}
-          aria-hidden="true"
         >
           <div
             data-statue
@@ -403,9 +403,9 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
               fill
               sizes="(max-width: 639px) 85vw, 40vw"
               preload
-              className="object-cover object-bottom"
+              className={`object-cover object-bottom ${guardianStyles.marble}`}
             />
-            {buddy.arriving && <Summon />}
+            <Guardian arriving={buddy.arriving} onDisturb={buddy.disturb} />
           </div>
         </div>
 
@@ -459,6 +459,8 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
             onLand={buddy.land}
             onWake={buddy.wake}
             onClose={buddy.close}
+            disturbed={buddy.disturbed}
+            onReturn={buddy.resume}
             step={buddy.step}
             setStep={buddy.setStep}
             onWork={() => openWindow("work")}

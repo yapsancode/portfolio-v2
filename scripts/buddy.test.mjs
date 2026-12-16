@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
 
-const { watchVisitor } = loadTs("src/components/desktop/buddy/visitor.ts");
+const { statueKnocks, watchVisitor } = loadTs("src/components/desktop/buddy/visitor.ts");
 const { buddy, buddyWhatsApp } = loadTs("src/config/buddy.ts");
 const { projects } = loadTs("src/config/site.ts");
 
@@ -40,7 +40,7 @@ function desktop(t, reduced = false) {
 
 test("the entrance leaves time for Buddy to land at seven seconds without clicks", (t) => {
   const d = desktop(t);
-  d.tick(7_000 - 1_550 - 1);
+  d.tick(3_999);
   assert.equal(d.greetings(), 0);
   d.tick(1);
   assert.equal(d.greetings(), 1);
@@ -68,11 +68,18 @@ test("the business invitation links to the studio listed in My Work", () => {
 
 test("leaving the desktop cancels a pending greeting", (t) => {
   const d = desktop(t);
-  d.tick(4000);
+  d.tick(3_999);
   d.stop();
   d.tick(60_000);
   assert.equal(d.greetings(), 0);
   assert.equal(d.listeners.size, 0);
+});
+
+test("a triple knock on the guardian counts only recent taps, then resets", () => {
+  const tap = statueKnocks();
+  assert.deepEqual([0, 900, 1501, 1600].map(tap), [false, false, false, true]);
+  assert.deepEqual([1700, 1800, 3200].map(tap), [false, false, true]);
+  assert.equal(statueKnocks()(3300), false);
 });
 
 test("all enquiry paths open a topic-specific WhatsApp draft or a real example", () => {

@@ -9,6 +9,8 @@ import styles from "./Buddy.module.css";
 type Dialogue = {
   step: Step;
   setStep: (next: Step) => void;
+  disturbed: boolean;
+  onReturn: () => void;
   onClose: () => void;
   onWork: () => void;
 };
@@ -19,22 +21,12 @@ type Props = Dialogue & {
   onWake: () => void;
 };
 
-/** Inside the wallpaper so the light stays behind any open windows. */
-export function Summon() {
-  return (
-    <>
-      <span className={styles.eye} />
-      <span className={styles.portal} data-buddy-portal />
-    </>
-  );
-}
-
 type ConversationProps = Dialogue & {
   automatic: boolean;
   calls: number;
 };
 
-function Conversation({ automatic, calls, step, setStep, onClose, onWork }: ConversationProps) {
+function Conversation({ automatic, calls, step, setStep, disturbed, onReturn, onClose, onWork }: ConversationProps) {
   const panel = useRef<HTMLDivElement>(null);
   const interacted = useRef(false);
   const goodbye = step === "browse" || step === "later";
@@ -43,10 +35,10 @@ function Conversation({ automatic, calls, step, setStep, onClose, onWork }: Conv
     const el = panel.current!;
     el.scrollTop = 0;
     // An unsolicited greeting must never move focus away from the desktop.
-    if (interacted.current || !automatic) {
-      el.querySelector<HTMLElement>(goodbye ? "p" : "[data-answers] > *")?.focus({ preventScroll: true });
+    if (interacted.current || !automatic || disturbed) {
+      el.querySelector<HTMLElement>(goodbye && !disturbed ? "p" : "[data-answers] > *")?.focus({ preventScroll: true });
     }
-  }, [step, automatic, goodbye]);
+  }, [step, automatic, goodbye, disturbed]);
 
   const reply = step === "hello" || step === "website" || goodbye ? null : buddy.replies[step];
   const example = reply && "example" in reply ? reply.example : null;
@@ -73,8 +65,8 @@ function Conversation({ automatic, calls, step, setStep, onClose, onWork }: Conv
           </button>
         </div>
         <p tabIndex={-1} aria-live="polite" aria-atomic="true">
-          {line}
-          {(step === "hello" || step === "business") && (
+          {disturbed ? buddy.disturbed : line}
+          {!disturbed && (step === "hello" || step === "business") && (
             <span className={styles.studio}>
               {buddy.studio.invite}{" "}
               <a href={`https://${buddy.studio.domain}`} target="_blank" rel="noopener noreferrer">
@@ -84,10 +76,12 @@ function Conversation({ automatic, calls, step, setStep, onClose, onWork }: Conv
           )}
         </p>
         <div
-          key={step} className={styles.answers} data-answers
+          key={disturbed ? "disturbed" : step} className={styles.answers} data-answers
           onClickCapture={() => { interacted.current = true; }}
         >
-          {step === "hello" || step === "website" ? (
+          {disturbed ? (
+            <button className={styles.back} type="button" onClick={onReturn}>Kembali</button>
+          ) : step === "hello" || step === "website" ? (
             (step === "hello" ? buddy.choices : buddy.topics).map(([label, next]) => (
               <button key={next} type="button" onClick={() => setStep(next)}>{label}</button>
             ))
@@ -102,7 +96,7 @@ function Conversation({ automatic, calls, step, setStep, onClose, onWork }: Conv
               <button type="button" onClick={() => setStep("later")}>{buddy.later}</button>
             </>
           )}
-          {step !== "hello" && (
+          {!disturbed && step !== "hello" && (
             <button className={styles.back} type="button" onClick={() => setStep(back)}>Kembali</button>
           )}
         </div>
@@ -118,21 +112,32 @@ export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props
   const arriving = appearance === "summoning" || appearance === "called";
   const open = appearance !== "idle";
   const talking = open && !arriving;
+  const mood = !talking ? "rest" : dialogue.disturbed ? "worried"
+    : dialogue.step === "price" ? "curious" : dialogue.step === "later" ? "deadpan" : "happy";
 
   useLayoutEffect(() => {
     if (!arriving) return;
-    const portal = document.querySelector("[data-buddy-portal]")!.getBoundingClientRect();
-    const end = actor.current!.getBoundingClientRect();
+    const origin = document.querySelector("[data-buddy-origin]")!;
+    const button = actor.current!;
     const style = root.current!.style;
-    style.setProperty("--jump-x", `${portal.x + portal.width / 2 - end.x - end.width / 2}px`);
-    style.setProperty("--jump-y", `${portal.y + portal.height / 2 - end.y - end.height / 2}px`);
+    function position() {
+      const start = origin.getBoundingClientRect();
+      const end = button.getBoundingClientRect();
+      style.setProperty("--jump-x", `${start.x + start.width / 2 - end.x - end.width / 2}px`);
+      style.setProperty("--jump-y", `${start.y + start.height / 2 - end.y - end.height / 2}px`);
+    }
+    position();
+    window.addEventListener("resize", position);
     // No jump animation in reduced-motion mode. A cancelled jump (e.g.
     // changing the motion preference) should still reveal the conversation.
-    const jump = actor.current!.firstElementChild!.getAnimations?.()[0];
+    const jump = button.firstElementChild!.getAnimations?.()[0];
     let cancelled = false;
     const finish = () => { if (!cancelled) onLand(); };
     (jump?.finished ?? Promise.resolve()).then(finish, finish);
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", position);
+    };
   }, [arriving, onLand]);
 
   return (
@@ -141,6 +146,7 @@ export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props
       className={styles.buddy}
       style={{ bottom: `calc(${TASKBAR_HEIGHT}px + env(safe-area-inset-bottom))` }}
       data-state={open ? "open" : "idle"}
+      data-mood={mood}
       onKeyDown={(event) => {
         // Escape inside Buddy shouldn't close a desktop window underneath it.
         if (event.key === "Escape") event.stopPropagation();
@@ -153,14 +159,26 @@ export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props
         aria-label="buddy.exe"
         title="buddy.exe"
         aria-expanded={talking}
+        disabled={arriving}
         onClick={() => {
-          if (arriving) return;
+          if (arriving || dialogue.disturbed) return;
           setCalls((n) => n + 1);
           onWake();
         }}
       >
         <span className={arriving ? styles.jump : undefined}>
-          <MarbleBuddy smiling={open} />
+          <span className={arriving ? styles.flight : undefined}>
+            {arriving && (
+              <svg className={styles.chip} viewBox="0 0 26 28" aria-hidden="true">
+                <path fill="#a7a8c6" d="M1 9L12 1 24 5 22 19 14 27 4 22Z" />
+                <path fill="#fffdf3" d="M1 9L12 1 24 5 15 11Z" />
+                <path fill="#e0e5f5" d="M1 9L15 11 14 27 4 22Z" />
+                <path fill="#727593" d="M15 11L24 5 22 19Z" />
+                <path stroke="#ffc153" strokeWidth="2" fill="none" d="M2 14L9 11 11 14 17 13 23 15" />
+              </svg>
+            )}
+            <MarbleBuddy mood={mood} />
+          </span>
         </span>
       </button>
       {talking && (

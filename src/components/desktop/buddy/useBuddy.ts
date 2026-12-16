@@ -28,6 +28,7 @@ export function useBuddy(enabled: boolean, defer: boolean) {
   const [mode, setMode] = useState<Appearance | "waiting" | "ready" | "away">("waiting");
   // Games temporarily unmount the sprite. Keep the visitor's place on the desktop.
   const [step, setStep] = useState<Step>("hello");
+  const [disturbed, setDisturbed] = useState(false);
 
   useEffect(() => {
     if (!enabled || mode !== "waiting") return;
@@ -82,7 +83,15 @@ export function useBuddy(enabled: boolean, defer: boolean) {
   function close() {
     remember("away");
     setMode("away");
+    setDisturbed(false);
     setStep("hello");
+  }
+
+  function disturb() {
+    // Keep the seven-second entrance intact, even if someone finds the
+    // secret before the chip lands. An idle Buddy can answer immediately.
+    setDisturbed(true);
+    if (mode === "idle") setMode("chat");
   }
 
   function wake() {
@@ -93,5 +102,9 @@ export function useBuddy(enabled: boolean, defer: boolean) {
   const appearance = !enabled || mode === "waiting" || mode === "ready" || mode === "away" ||
     (mode === "idle" && defer) ? null : mode;
   const arriving = appearance === "summoning" || appearance === "called";
-  return { appearance, arriving, summon, land, wake, close, step, setStep };
+  return {
+    appearance, arriving, summon, land, wake, close, step, setStep,
+    disturb: enabled && !defer && mode !== "away" ? disturb : undefined,
+    disturbed, resume: () => setDisturbed(false),
+  };
 }

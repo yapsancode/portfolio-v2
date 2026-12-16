@@ -322,6 +322,23 @@ test("the statue keeps its continuous wallpaper fade as cells break into unfaded
   assert.ok(cells.every(([, col, row]) => col !== piece.col || row !== piece.row));
 });
 
+test("the guardian's red seams wake inside the surviving tile clip and stay off debris", () => {
+  const world = boss(1);
+  const { statueVeins } = loadTs("src/components/statueVeins.ts");
+  const isSeam = ([op, path]) => op === "stroke" && path?.d?.startsWith(statueVeins[0].d);
+  world.phase = "awakening";
+  world.statue.wake = 0;
+  assert.equal(recordedStatue(world).some(isSeam), false);
+  world.statue.wake = 0.5;
+  world.statue.breakOrder[world.statue.broken++].attached = false;
+  const calls = recordedStatue(world);
+  const clip = calls.findIndex(([op]) => op === "clip");
+  const restore = calls.findIndex(([op], i) => i > clip && op === "restore");
+  assert.ok(clip !== -1 && restore !== -1);
+  assert.ok(calls.slice(clip, restore).some(isSeam));
+  assert.equal(calls.slice(restore).some(isSeam), false);
+});
+
 test("the eye flare leaves the face visible on phones while still signalling a charged laser", () => {
   const world = boss(1, PHONE);
   world.time = Math.PI / 12; // brightest point of the pulse

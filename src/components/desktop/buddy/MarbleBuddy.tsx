@@ -10,7 +10,17 @@ const bronze = "#965014";
 const gold = "#ffbe26";
 const sun = "#fff58b";
 
-export default function MarbleBuddy({ smiling }: { smiling: boolean }) {
+const mouths = {
+  rest: "M12 17h3v1h-3z",
+  happy: "M11 17h5v1h-1v1h-3v-1h-1z",
+  curious: "M11 18h4v-1h2v1h-2v1h-4z",
+  deadpan: "M11 17h5v1h-5z",
+  worried: "M12 17h3v2h-3z",
+};
+
+export default function MarbleBuddy({ mood }: { mood: keyof typeof mouths }) {
+  const worried = mood === "worried";
+  const deadpan = mood === "deadpan";
   return (
     <svg className={styles.sprite} viewBox="0 0 32 36" shapeRendering="crispEdges" aria-hidden="true">
       {/* Feet and sandals */}
@@ -51,18 +61,30 @@ export default function MarbleBuddy({ smiling }: { smiling: boolean }) {
       <path fill={stone} d="M8 10h5V9h2v1h4v1h3v3h2v-1h2v3h-2v1h-2v2h-2v1h-2v1h-7v-1H9v-2H7v-3H6v-3h2z" />
       <path fill={light} d="M8 10h4V9h3v1h2v1h3v2h1v4h-1v1h-2v2h-7v-1H9v-2H7v-5h1zM24 13h2v2h-1v1h-2v-2h1z" />
       <path fill={white} d="M8 11h4v-1h3v1h2v1h2v4h-1v2h-2v1h-5v-1H9v-2H7v-3h1z" />
-      <path fill="#dfae9f" d="M7 16h3v1H7zM17 16h3v1h-3z" />
-      <path fill={shade} d="M8 11h3v1H8zM16 11h3v1h-3zM24 15h1v1h-1z" />
+      {!deadpan && <path fill="#dfae9f" d="M7 16h3v1H7zM17 16h3v1h-3z" />}
+      <path fill={shade} d="M24 15h1v1h-1z" />
+      <path fill={mood === "curious" || worried ? ink : shade} d={
+        worried ? "M8 12h2v-1h2v1h-2v1H8zM15 11h2v1h2v1h-2v-1h-2z"
+          : mood === "curious" ? "M8 11h1v-1h3v1H9v1H8zM15 12h4v1h-4z"
+          : "M8 11h3v1H8zM16 11h3v1h-3z"
+      } />
       <g className={styles.eyes} fill={ink}>
-        <path d="M9 13h2v3H9zM16 13h2v3h-2z" />
-        <path fill={white} d="M10 13h1v1h-1zM17 13h1v1h-1z" />
+        <path d={deadpan ? "M8 14h4v1H8zM15 14h4v1h-4z" : "M9 13h2v3H9zM16 13h2v3h-2z"} />
+        {!deadpan && <path fill={white} d="M10 13h1v1h-1zM17 13h1v1h-1z" />}
       </g>
-      <path fill={ink} d={smiling ? "M11 17h5v1h-1v1h-3v-1h-1z" : "M12 17h3v1h-3z"} />
+      <path fill={ink} d={mouths[mood]} />
 
       {/* Laurel */}
       <path fill={bronze} d="M2 6h2v2h2v2h1v3H4v-1H3V9H2zM20 11h3V9h3V7h2V5h3v4h-2v2h2v2h-3v1h-6v-1h-2z" />
       <path fill={gold} d="M2 6h1v1h2v3H3V9H2zM4 10h2v2H4zM20 10h1v1h3v2h-2v-1h-2zM24 7h2v4h-2zM27 7h1V6h1V5h2v2h-1v1h-1v1h-2zM26 11h3v-1h2v2h-2v1h-4v-1h1z" />
       <path fill={sun} d="M3 7h1v2H3zM21 11h2v1h-2zM24 7h1v2h-1zM28 7h1V6h1v1h-1v1h-1zM27 11h3v1h-3z" />
+      {worried && (
+        <g>
+          <path fill={ink} d="M24 10h2v2h1v2h1v4h-1v1h-4v-1h-1v-4h1v-2h1z" />
+          <path fill="#6bcaff" d="M24 13h2v2h1v2h-1v1h-2v-1h-1v-2h1z" />
+          <path fill={white} d="M24 15h1v2h-1z" />
+        </g>
+      )}
     </svg>
   );
 }
