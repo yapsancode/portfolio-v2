@@ -2,7 +2,8 @@
 const whatsappNumber = "601133506561";
 
 export const buddy = {
-  greeting: "Eh, dah lama kat sini. Nak buat website sendiri ke?",
+  greeting: "Eh, masih kat sini? Nak buat website sendiri ke?",
+  studio: { invite: "Ada bisnes? Jom ke", domain: "iidevstudio.com" },
   called: [
     "Ha, panggil aku ke? Nak buat website macam ni jugak?",
     "Eh, jumpa lagi. Dah dapat idea ke?",
@@ -40,7 +41,7 @@ export const buddy = {
       example: { slug: "wedding-invitation", label: "Tengok kad kahwin" },
     },
     business: {
-      line: "Nak orang tengok apa kau jual, lepas tu terus order kat WhatsApp? Cuba tengok contoh kedai teh tarik ni.",
+      line: "Nak pelanggan terus order kat WhatsApp? Cuba tengok contoh kedai teh tarik ni.",
       draft: "Saya nak buat website untuk bisnes kecil saya. Boleh kita bincang fungsi dan bajet?",
       example: { slug: "tarik-lagi", label: "Tengok contoh kedai" },
     },

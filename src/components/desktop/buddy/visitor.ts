@@ -1,19 +1,13 @@
-const BROWSE_MS = 30_000;
-const INTERACTIONS = 3;
+const GREETING_MS = 7_000;
+// The jump in Buddy.module.css has a 700ms delay and an 850ms flight.
+const ENTRANCE_MS = 700 + 850;
 
-/** Count time in a visible tab and distinct activations, in either order. */
+/** Aim for the greeting to be readable seven visible seconds into a visit. */
 export function watchVisitor(onReady: () => void) {
-  let remaining = BROWSE_MS;
-  let since = performance.now();
-  let clicks = 0;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let remaining = GREETING_MS - (reduced ? 0 : ENTRANCE_MS);
+  let since = 0;
   let timer: number | undefined;
-
-  function check() {
-    if (!document.hidden && clicks >= INTERACTIONS && remaining <= 0) {
-      stop();
-      onReady();
-    }
-  }
 
   function visibility() {
     if (document.hidden) {
@@ -22,33 +16,18 @@ export function watchVisitor(onReady: () => void) {
     } else {
       since = performance.now();
       timer = window.setTimeout(() => {
-        remaining = 0;
-        check();
+        stop();
+        onReady();
       }, remaining);
     }
-  }
-
-  function activate(event: MouseEvent | KeyboardEvent) {
-    if (document.hidden || !(event.target instanceof Element)) return;
-    if (event.target.closest('.boot-screen, [data-icon-id="games"], [data-window-id="games"], [data-window-id="olympus"]')) return;
-    // Desktop icons consume Enter/Space themselves. Other buttons emit a click.
-    if (event instanceof KeyboardEvent) {
-      if (event.repeat || !["Enter", " "].includes(event.key) || !event.target.closest("[data-icon-id]")) return;
-    } else if (event.detail > 1) return;
-    clicks++;
-    check();
   }
 
   function stop() {
     window.clearTimeout(timer);
     document.removeEventListener("visibilitychange", visibility);
-    document.removeEventListener("click", activate, true);
-    document.removeEventListener("keydown", activate, true);
   }
 
   if (!document.hidden) visibility();
   document.addEventListener("visibilitychange", visibility);
-  document.addEventListener("click", activate, true);
-  document.addEventListener("keydown", activate, true);
   return stop;
 }

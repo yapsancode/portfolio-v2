@@ -35,27 +35,26 @@ export function useBuddy(enabled: boolean, defer: boolean) {
     return watchVisitor(() => setMode("ready"));
   }, [enabled, mode]);
 
-  // Wait for a phone window to close or an enquiry to finish. Let the
-  // current interaction finish before starting the entrance.
+  // Wait for a phone window, the Start menu or an enquiry to finish.
   useEffect(() => {
     if (mode !== "ready" || !enabled || defer) return;
-    let timer: number;
+    let frame: number;
     function schedule() {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
         if (document.hidden || document.querySelector(".start-menu")) return;
         // The visitor might already have met Buddy in another tab.
         const saved = preference();
         if (!saved) remember("idle");
         setMode(saved ?? "summoning");
-      }, 650);
+      });
     }
     schedule();
     document.addEventListener("visibilitychange", schedule);
     document.addEventListener("click", schedule, true);
     document.addEventListener("keydown", schedule, true);
     return () => {
-      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", schedule);
       document.removeEventListener("click", schedule, true);
       document.removeEventListener("keydown", schedule, true);

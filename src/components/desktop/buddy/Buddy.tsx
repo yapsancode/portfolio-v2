@@ -75,7 +75,17 @@ function Conversation({ automatic, calls, onRest, onWork }: ConversationProps) {
             </svg>
           </button>
         </div>
-        <p tabIndex={-1} aria-live="polite" aria-atomic="true">{line}</p>
+        <p tabIndex={-1} aria-live="polite" aria-atomic="true">
+          {line}
+          {(step === "hello" || step === "business") && (
+            <span className={styles.studio}>
+              {buddy.studio.invite}{" "}
+              <a href={`https://${buddy.studio.domain}`} target="_blank" rel="noopener noreferrer">
+                {buddy.studio.domain}
+              </a>.
+            </span>
+          )}
+        </p>
         {!goodbye && (
           <div
             key={step} className={styles.answers} data-answers

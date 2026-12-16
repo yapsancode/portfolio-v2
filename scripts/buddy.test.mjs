@@ -8,7 +8,7 @@ const { buddy, buddyWhatsApp } = loadTs("src/config/buddy.ts");
 const { projects } = loadTs("src/config/site.ts");
 
 // Fake only the browser APIs used by the watcher. Keep the clock deterministic.
-function desktop(t) {
+function desktop(t, reduced = false) {
   let now = 0;
   let greetings = 0;
   const listeners = new Map();
@@ -19,18 +19,15 @@ function desktop(t) {
       if (listeners.get(type) === fn) listeners.delete(type);
     },
   };
-  class Target {
-    constructor(selector) { this.selector = selector; }
-    closest(list) { return list.split(", ").includes(this.selector) ? this : null; }
-  }
-  class Key {}
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(performance, "now", () => now);
-  Object.assign(globalThis, { window: globalThis, document: doc, Element: Target, KeyboardEvent: Key });
+  globalThis.window = { setTimeout, clearTimeout, matchMedia: () => ({ matches: reduced }) };
+  globalThis.document = doc;
   const stop = watchVisitor(() => greetings++);
   t.after(() => {
     stop();
-    for (const name of ["window", "document", "Element", "KeyboardEvent"]) delete globalThis[name];
+    delete globalThis.window;
+    delete globalThis.document;
   });
   return {
     stop,
@@ -38,53 +35,40 @@ function desktop(t) {
     greetings: () => greetings,
     tick(ms) { now += ms; t.mock.timers.tick(ms); },
     hide(hidden) { doc.hidden = hidden; listeners.get("visibilitychange")?.(); },
-    click(selector = "button", detail = 1) {
-      listeners.get("click")?.({ target: new Target(selector), detail });
-    },
-    key(key, repeat = false) {
-      listeners.get("keydown")?.(Object.assign(new Key(), { key, repeat, target: new Target("[data-icon-id]") }));
-    },
   };
 }
 
-test("three interactions wait for 30 visible seconds, then stop listening", (t) => {
+test("the entrance leaves time for Buddy to land at seven seconds without clicks", (t) => {
   const d = desktop(t);
-  d.click();
-  d.click();
-  d.key("Enter");
-  d.tick(9000);
-  d.hide(true);
-  d.tick(60_000);
-  d.hide(false);
-  d.tick(20_999);
+  d.tick(7_000 - 1_550 - 1);
   assert.equal(d.greetings(), 0);
   d.tick(1);
   assert.equal(d.greetings(), 1);
   assert.equal(d.listeners.size, 0);
 });
 
-test("time alone, game controls, boot, repeated keys and double clicks do not qualify", (t) => {
-  const d = desktop(t);
-  d.tick(45_000);
-  d.click(".boot-screen");
-  d.click('[data-icon-id="games"]');
-  d.click('[data-window-id="games"]');
-  d.click('[data-window-id="olympus"]');
-  d.key("Enter", true);
-  d.key("ArrowLeft");
-  d.click();
-  d.click("button", 2);
-  d.key(" ");
+test("reduced motion waits seven visible seconds and pauses in a background tab", (t) => {
+  const d = desktop(t, true);
+  d.tick(3000);
+  d.hide(true);
+  d.tick(60_000);
+  d.hide(false);
+  d.tick(3999);
   assert.equal(d.greetings(), 0);
-  d.click();
+  d.tick(1);
   assert.equal(d.greetings(), 1);
+  assert.equal(d.listeners.size, 0);
+});
+
+test("the business invitation links to the studio listed in My Work", () => {
+  const studio = projects.find((project) => project.slug === "iidev-studio");
+  assert.match(buddy.studio.invite, /bisnes/i);
+  assert.equal(`https://${buddy.studio.domain}`, studio.liveUrl);
 });
 
 test("leaving the desktop cancels a pending greeting", (t) => {
   const d = desktop(t);
-  d.click();
-  d.click();
-  d.click();
+  d.tick(4000);
   d.stop();
   d.tick(60_000);
   assert.equal(d.greetings(), 0);

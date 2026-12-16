@@ -103,6 +103,19 @@
   line-height: 1.07;
   text-wrap: pretty;
 }
+.studio {
+  display: block;
+  margin-top: 6px;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.studio a {
+  color: var(--color-win-navy);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.studio a:is(:hover, :focus-visible) { background: var(--color-win-navy); color: white; }
 .answers {
   display: grid;
   gap: 1px;
@@ -176,6 +189,7 @@
     padding: 5px 10px;
   }
   .panel p { font-size: 19px; padding-block: 0; }
+  .studio { margin-top: 1px; line-height: 1; }
   .close { height: 30px; }
   .answers { padding-top: 3px; margin-top: 3px; }
   .answers > * { min-height: clamp(35px, 11dvh, 44px); }
