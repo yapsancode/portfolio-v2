@@ -1,0 +1,93 @@
+/* A cold rim on the marble against the stars. The canvas uses the original
+   unlit image as its source when the game takes over. */
+.marble {
+  filter: sepia(.13) hue-rotate(185deg) saturate(1.7)
+    drop-shadow(-1px -1px 1px #c8deff66) drop-shadow(0 -4px 13px #747fff52);
+}
+:global(.olympus-playing) .marble { filter: none; }
+
+.light, .stone { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stone {
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* Follow the silhouette, including the gaps between the arms and torso. */
+  clip-path: polygon(
+    28% 16%, 34% 11%, 44% 9%, 52% 11%, 57% 17%, 58% 23%, 56% 29%,
+    60% 35%, 71% 41%, 74% 44%, 79% 45%, 84% 49%, 87% 55%, 86% 63%,
+    89% 68%, 88% 77%, 89% 85%, 88% 96%, 77% 96%, 78% 80%, 74% 68%,
+    70% 74%, 68% 83%, 68% 96%, 28% 96%, 32% 80%, 31% 73%, 28% 68%,
+    23% 81%, 23% 96%, 12% 96%, 11% 85%, 13% 77%, 12% 68%, 15% 62%,
+    15% 55%, 19% 47%, 24% 44%, 29% 43%, 38% 37%, 35% 36%, 33% 33%,
+    31% 32%, 32% 27%, 30% 21%, 28% 20%
+  );
+}
+.stone::before {
+  content: "";
+  position: absolute;
+  left: 33%;
+  top: 26.5%;
+  translate: -50% -50%;
+  width: 3%;
+  height: 1%;
+  border-radius: 50%;
+  background: #fffad0;
+  box-shadow: 0 0 6px 2px #ffd276, 0 0 16px 6px #ff9f26;
+  opacity: 0;
+}
+@media (hover: hover) {
+  .stone:hover::before { opacity: .45; }
+}
+.stone:active::before, .stone:focus-visible::before { opacity: 1; }
+.stone:focus-visible { background: #ffdc7130; }
+
+.light { pointer-events: none; }
+.eye, .spark, .veins { opacity: 0; }
+.eye, .spark { filter: drop-shadow(0 0 5px #ffda66) drop-shadow(0 0 14px #ff9200); }
+.spark { transform-origin: 530px 356px; }
+.flakes path { opacity: 0; transform-origin: 530px 356px; }
+.veins {
+  fill: none;
+  stroke: #ffec9d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px #d87500) drop-shadow(0 0 5px #ffab0f);
+}
+.veins path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.veins path:first-child { stroke: #fffad1; stroke-width: 3.5; }
+@media (prefers-reduced-motion: no-preference) {
+  .stone:not(:active)::before { transition: opacity 420ms; }
+  .eye { animation: awaken 3s ease-in-out; }
+  .veins { animation: fade 3s linear; }
+  .veins path { animation: trace 230ms linear forwards; }
+  .veins path:first-child { animation-duration: 1s; }
+  .spark { animation: glint 540ms 1.86s ease-out; }
+  .flakes path { animation: flake 470ms 2s linear; }
+  .flakes path:nth-child(2) { animation-duration: 580ms; --throw: -53px; }
+  .flakes path:nth-child(3) { animation-duration: 370ms; --throw: 119px; }
+}
+@keyframes awaken {
+  0%, 92% { opacity: 0; }
+  32%, 56% { opacity: 1; }
+}
+@keyframes fade {
+  30%, 100% { opacity: 0; }
+  34%, 72% { opacity: 1; }
+}
+@keyframes trace { to { stroke-dashoffset: 0; } }
+@keyframes glint {
+  0%, 100% { opacity: 0; scale: 0; }
+  28% { opacity: 1; scale: 1; }
+}
+@keyframes flake {
+  from { opacity: 1; translate: 0; transform: translateY(0) rotate(0deg); }
+  20% { transform: translateY(-31px) rotate(38deg); }
+  40% { opacity: 1; transform: translateY(-42px) rotate(76deg); }
+  60% { transform: translateY(-36px) rotate(114deg); }
+  80% { transform: translateY(-12px) rotate(152deg); }
+  to { opacity: 0; translate: var(--throw, 76px); transform: translateY(29px) rotate(190deg); }
+}

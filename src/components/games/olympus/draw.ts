@@ -1,3 +1,4 @@
+import { statueVeins } from "../../statueVeins";
 import { finaleFor } from "./finales/index";
 import { EXHAUST_PATHS, PLANE_NOSE, PLANE_OUTLINE, PLANE_OUTLINE_WIDTH, PLANE_PATHS } from "./ship-art";
 import { EYE, eyePoint, orbitRadius, powerWarning, sweepAngle, throwPoint, tileOrigin, TUNING, type Rock, type Ship, type World } from "./olympus";
@@ -218,6 +219,8 @@ function drawDamage(ctx: CanvasRenderingContext2D, world: World) {
   }
 }
 
+let fractures: Path2D | undefined;
+
 function drawStatue(ctx: CanvasRenderingContext2D, world: World, art: StatueArt) {
   const { statue } = world;
   const { home, dx, dy } = statue;
@@ -236,6 +239,23 @@ function drawStatue(ctx: CanvasRenderingContext2D, world: World, art: StatueArt)
     const body = world.survival?.eclipse ? seasonalBody(art, world.survival.season) : art.faded;
     if (body) ctx.drawImage(body, 0, 0, statue.cols, statue.rows);
     else ctx.drawImage(art.image, art.sx, art.sy, art.sw, art.sh, 0, 0, statue.cols, statue.rows);
+    // The same gold seams turn red as the guardian rises. Draw inside the
+    // tile clip so pieces take their light with them when they break away.
+    if (statue.wake > 0) {
+      fractures ??= new Path2D(statueVeins.map(({ d }) => d).join(" "));
+      ctx.scale(statue.cols / 736, statue.rows / 800);
+      ctx.globalAlpha = Math.min(1, statue.wake * 3) * (1 - 0.3 * statue.hp / statue.maxHp);
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = "rgba(255, 0, 0, 0.24)";
+      ctx.stroke(fractures);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#e52213";
+      ctx.stroke(fractures);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ffda93";
+      ctx.stroke(fractures);
+    }
     ctx.restore();
   }
 

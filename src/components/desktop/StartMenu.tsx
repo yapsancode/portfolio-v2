@@ -11,6 +11,7 @@ export type StartMenuProps = {
   /** `restoreFocus` is true when the menu was closed from the keyboard. */
   onClose: (restoreFocus: boolean) => void;
   onOpenWindow: (id: WindowId) => void;
+  onBuddy?: () => void;
   onResetIcons: () => void;
   onShutDown: () => void;
 };
@@ -40,6 +41,7 @@ function Item({
 export default function StartMenu({
   onClose,
   onOpenWindow,
+  onBuddy,
   onResetIcons,
   onShutDown,
 }: StartMenuProps) {
@@ -114,6 +116,16 @@ export default function StartMenu({
             />
           ))}
           <div className="start-menu-separator" role="separator" />
+          {onBuddy && (
+            <Item
+              icon="buddy"
+              label="buddy.exe"
+              onClick={() => {
+                onClose(true);
+                onBuddy();
+              }}
+            />
+          )}
           <Item icon="cd" label="Music player" onClick={() => open("music")} />
           <Item
             icon="logo"
