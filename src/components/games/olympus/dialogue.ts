@@ -1,3 +1,6 @@
+import type { Survival } from "./survival";
+import type { SeasonId } from "../../../lib/games/olympus/seasons";
+
 /** Short, authored lines. Topical references can be curated later without a live news dependency. */
 export type DialogueEvent = "entrance" | "attack" | "finale" | "hurt" | "taunt" | "defeat";
 export const DIALOGUE: Record<number, Record<DialogueEvent, readonly string[]>> = {
@@ -54,27 +57,45 @@ export const DIALOGUE: Record<number, Record<DialogueEvent, readonly string[]>> 
 const priorities: Record<DialogueEvent, number> = { entrance: 3, attack: 1, finale: 3, hurt: 0, taunt: 2, defeat: 4 };
 const previous = new Map<string, string>();
 
+const grudges: Record<number, string[]> = {
+  1: ["Earth sent you AGAIN?", "Who authorised a rematch?", "I just put myself back together."],
+  3: ["I am a god. You are a cursor!", "Three statues down. I'm calling IT.", "How many desktops do you NEED?"],
+  5: ["Are you STILL here?", "Five statues. Not a single apology.", "I used to enjoy working from home."],
+  10: ["I'm submitting my resignation.", "Ten statues later. Have you saved your work?", "I'm charging you rent."],
+};
+const seasonal: Record<SeasonId, string[]> = {
+  eclipse: ["I turned off the sun. You're welcome.", "Look at me. Solid gold!", "Even the sun knows when to hide."],
+  frost: ["Did you think the screen froze?", "Those icy chips are just getting started.", "My cold shoulder is legendary."],
+  nova: ["One rock. Three problems.", "A little star power never hurt ME.", "That was my inside voice."],
+  prism: ["My rocks always come back to me.", "Watch the edges. Or don't.", "Those walls are on my side."],
+};
+
+type Encounter = Pick<Survival, "defeated" | "eclipse" | "season" | "finalePower">;
+
 /** Uses simulation time: pause/rotation naturally freeze both expiry and cooldown. */
-export function createDialogue(level: number, random = Math.random) {
-  const pools = DIALOGUE[level] ?? DIALOGUE[1];
-  const bags = new Map<DialogueEvent, string[]>();
+export function createDialogue(level: number, random = Math.random, encounter?: Encounter) {
+  const greeting = encounter?.eclipse ? seasonal[encounter.season] : grudges[encounter?.defeated ?? 0];
+  let voice = level;
+  const bags = new Map<string, string[]>();
   let current: { text: string; until: number; priority: number } | null = null;
   let nextChatter = 0;
   return {
     line(event: DialogueEvent, now: number): string | null {
+      if (event === "finale" && encounter?.finalePower) voice = encounter.finalePower;
       const priority = priorities[event];
       if (current && now < current.until && priority <= current.priority) return null;
       if (priority < 3 && now < nextChatter) return null;
-      let bag = bags.get(event);
-      const key = `${level}:${event}`;
+      const special = event === "entrance" && greeting;
+      const key = special ? `return:${special[0]}` : `${voice}:${event}`;
+      let bag = bags.get(key);
       if (!bag?.length) {
-        bag = [...pools[event]];
+        bag = [...(special || (DIALOGUE[voice] ?? DIALOGUE[1])[event])];
         for (let i = bag.length - 1; i > 0; i--) {
           const j = Math.floor(random() * (i + 1));
           [bag[i], bag[j]] = [bag[j], bag[i]];
         }
         if (bag[bag.length - 1] === previous.get(key)) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
-        bags.set(event, bag);
+        bags.set(key, bag);
       }
       const text = bag.pop()!;
       previous.set(key, text);

@@ -2,6 +2,9 @@ import { finaleFor } from "./finales/index";
 import { EXHAUST_PATHS, PLANE_NOSE, PLANE_OUTLINE, PLANE_OUTLINE_WIDTH, PLANE_PATHS } from "./ship-art";
 import { EYE, eyePoint, orbitRadius, powerWarning, sweepAngle, throwPoint, tileOrigin, TUNING, type Rock, type Ship, type World } from "./olympus";
 import type { StatueArt } from "./statue-art";
+import type { Skin } from "../../../lib/games/olympus/profile";
+import type { SeasonId } from "../../../lib/games/olympus/seasons";
+import { seasonColors } from "./survival";
 
 export type { StatueArt } from "./statue-art";
 
@@ -13,11 +16,11 @@ function canvasPaths(layers: readonly { d: string; fill: string }[]) {
 let plane: ReturnType<typeof canvasPaths> | undefined;
 let exhaust: ReturnType<typeof canvasPaths> | undefined;
 
-function drawShip(ctx: CanvasRenderingContext2D, ship: Ship, time: number, scale: number) {
+function drawShip(ctx: CanvasRenderingContext2D, ship: Ship, time: number, scale: number, skin?: Skin, reduced = false) {
   if (!ship.alive) return;
   ctx.save();
   // Flicker while it can't be hit (never fully invisible).
-  if (ship.safe > 0 && Math.floor(time * 10) % 2 === 0) ctx.globalAlpha = 0.35;
+  if (ship.safe > 0) ctx.globalAlpha = reduced ? 0.75 : Math.floor(time * 10) % 2 === 0 ? 0.5 : 1;
   ctx.translate(ship.x, ship.y);
   ctx.rotate(ship.angle);
   const artScale = TUNING.ship.nose * scale / PLANE_NOSE;
@@ -26,31 +29,31 @@ function drawShip(ctx: CanvasRenderingContext2D, ship: Ship, time: number, scale
   if (ship.thrusting) {
     exhaust ??= canvasPaths(EXHAUST_PATHS);
     ctx.save();
-    ctx.scale(1, 1 + 0.07 * Math.sin(time * 38));
-    for (const layer of exhaust) {
-      ctx.fillStyle = layer.fill;
+    if (!reduced) ctx.scale(1, 1 + 0.07 * Math.sin(time * 38));
+    for (const [i, layer] of exhaust.entries()) {
+      ctx.fillStyle = skin ? (i === 0 ? skin.trail : skin.core) : layer.fill;
       ctx.fill(layer.path);
     }
     ctx.restore();
   }
 
   plane ??= canvasPaths(PLANE_PATHS);
-  for (const layer of plane) {
-    ctx.fillStyle = layer.fill;
+  for (const [i, layer] of plane.entries()) {
+    ctx.fillStyle = skin ? (i === 0 ? skin.body : i === 1 ? skin.shadow : skin.fold) : layer.fill;
     ctx.fill(layer.path);
   }
   ctx.lineWidth = PLANE_OUTLINE_WIDTH;
   ctx.lineJoin = "round";
-  ctx.strokeStyle = PLANE_OUTLINE;
+  ctx.strokeStyle = skin?.outline ?? PLANE_OUTLINE;
   ctx.stroke(plane[0].path);
   ctx.restore();
 }
 
 /** Draw the approach without advancing the live ship or its spawn shield. */
-export function drawLaunch(ctx: CanvasRenderingContext2D, world: World, progress: number, reducedMotion: boolean) {
+export function drawLaunch(ctx: CanvasRenderingContext2D, world: World, progress: number, reducedMotion: boolean, skin?: Skin) {
   ctx.clearRect(0, 0, world.w, world.h);
   const { ship } = world;
-  // Settle at center for the final beat so players can find the ship before steering.
+  // Settle at the launch point for the final beat so players can find the ship before steering.
   const remaining = reducedMotion ? 0 : Math.max(0, 1 - progress * 1.5) ** 2;
   const bank = -Math.min(280, world.w * 0.4);
   const rise = Math.min(240, world.h * 0.45);
@@ -61,7 +64,7 @@ export function drawLaunch(ctx: CanvasRenderingContext2D, world: World, progress
     angle: Math.atan2(-2 * bank * remaining, rise),
     thrusting: remaining > 0.015,
     safe: 0,
-  }, progress * 3, world.phoneMode ? TUNING.phone.shipScale : 1);
+  }, progress * 3, world.phoneMode ? TUNING.phone.shipScale : 1, skin, reducedMotion);
 }
 
 /** The rock's outline, scaled by `k`, with corners snapped to whole pixels. */
@@ -80,29 +83,113 @@ function rockPath(ctx: CanvasRenderingContext2D, rock: Rock, k: number) {
 }
 
 /** A marble chip in the Windows 98 look: flat colours, hard edges, no smooth shading. */
-function drawRock(ctx: CanvasRenderingContext2D, rock: Rock) {
+function drawRock(ctx: CanvasRenderingContext2D, rock: Rock, time: number) {
   ctx.save();
+  const frozen = rock.frozenUntil !== undefined && time < rock.frozenUntil;
+  if (rock.armedAt !== undefined && time < rock.armedAt) ctx.globalAlpha = 0.5;
   ctx.translate(Math.round(rock.x), Math.round(rock.y));
   // Turn in 16 steps, like an old sprite.
   ctx.rotate(Math.round(rock.angle / (Math.PI / 8)) * (Math.PI / 8));
   rockPath(ctx, rock, 1);
   // Marble the statue threw at you is hot; drifting chips are cold grey.
-  ctx.fillStyle = rock.thrown ? "#ff8c1a" : "#b8b8b8";
+  ctx.fillStyle = rock.gold ? "#daa22c" : rock.thrown ? "#ff8c1a" : frozen ? "#5acfff" : "#b8b8b8";
   ctx.fill();
   ctx.lineWidth = rock.thrown ? 3 : 2;
   ctx.lineJoin = "miter";
-  ctx.strokeStyle = rock.thrown ? "#c00000" : rock.power ? "#9cfff3" : "#404040";
+  ctx.strokeStyle = rock.gold ? "#fff7ab" : rock.thrown ? "#c00000" : rock.power || frozen ? "#9cfff3" : "#404040";
   ctx.stroke();
   // A lighter face toward the top-left.
   ctx.translate(-Math.round(rock.r * 0.14), -Math.round(rock.r * 0.14));
   rockPath(ctx, rock, 0.62);
-  ctx.fillStyle = rock.thrown ? "#ffe9a8" : "#f2f2f2";
+  ctx.fillStyle = rock.gold ? "#ffe26a" : rock.thrown ? "#ffe9a8" : "#f2f2f2";
   ctx.fill();
   // A marble vein, as two straight strokes.
   const u = rock.r / 8;
-  ctx.fillStyle = "#808080";
+  ctx.fillStyle = rock.gold ? "#996016" : "#808080";
   ctx.fillRect(Math.round(-3 * u), Math.round(u), Math.round(3 * u), 2);
   ctx.fillRect(0, Math.round(u) + 2, Math.round(3 * u), 2);
+  if (rock.gold) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-1, -4 * u, 3, 3 * u);
+    ctx.fillRect(-1.5 * u, -2.5 * u, 3 * u, 3);
+  }
+  ctx.restore();
+}
+
+// Tint the intact artwork once. Use the existing cell clip for all later damage.
+const tinted = new WeakMap<StatueArt, { season: SeasonId; canvas: HTMLCanvasElement }>();
+function seasonalBody(art: StatueArt, season: SeasonId) {
+  const body = art.faded;
+  if (!body || typeof document === "undefined") return body;
+  const cached = tinted.get(art);
+  if (cached?.season === season) return cached.canvas;
+  const canvas = document.createElement("canvas");
+  canvas.width = body.width;
+  canvas.height = body.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return body;
+  ctx.drawImage(body, 0, 0);
+  ctx.globalCompositeOperation = "source-atop";
+  const colors = seasonColors[season];
+  const gleam = ctx.createLinearGradient(0, 0, body.width, body.height);
+  gleam.addColorStop(0, colors[1] + "90");
+  gleam.addColorStop(0.38, colors[2] + "70");
+  gleam.addColorStop(0.52, colors[0] + "95");
+  gleam.addColorStop(1, colors[3] + "92");
+  ctx.fillStyle = gleam;
+  ctx.fillRect(0, 0, body.width, body.height);
+  tinted.set(art, { season, canvas });
+  return canvas;
+}
+
+function drawSky(ctx: CanvasRenderingContext2D, world: World, season: SeasonId) {
+  // Leave dark space behind the launch point so even a pale ship stays legible.
+  const x = world.w / 2, y = world.h * 0.17;
+  const r = Math.min(world.h * 0.10, world.w * 0.1);
+  const colors = seasonColors[season];
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 8, 42, .37)";
+  ctx.fillRect(0, 0, world.w, world.h);
+  const corona = ctx.createRadialGradient(x, y, r, x, y, r * 2.7);
+  corona.addColorStop(0, colors[1] + "bb");
+  corona.addColorStop(0.22, colors[2] + "55");
+  corona.addColorStop(1, colors[3] + "00");
+  ctx.fillStyle = corona;
+  ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+  ctx.translate(x, y);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = colors[0];
+  ctx.fillStyle = "#251d35";
+  ctx.beginPath();
+  if (season === "frost") {
+    ctx.fillStyle = colors[3] + "99";
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+      ctx.moveTo(-r / 4, -r * 0.8); ctx.lineTo(0, -r / 2); ctx.lineTo(r / 4, -r * 0.8);
+    }
+  } else if (season === "prism") {
+    for (let i = 1; i <= 3; i++) {
+      ctx.rotate(Math.PI * 2 / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, -r); ctx.lineTo(r * 0.87, r / 2); ctx.lineTo(0, 0); ctx.closePath();
+      ctx.fillStyle = colors[i]; ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * 0.87, r / 2); ctx.lineTo(-r * 0.87, r / 2); ctx.closePath();
+    ctx.fillStyle = "transparent";
+  } else if (season === "nova") {
+    ctx.fillStyle = colors[2];
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12, length = r * (i % 2 ? 0.55 : 1);
+      ctx.lineTo(length * Math.cos(a), length * Math.sin(a));
+    }
+    ctx.closePath();
+  } else {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -146,7 +233,8 @@ function drawStatue(ctx: CanvasRenderingContext2D, world: World, art: StatueArt)
       }
       ctx.clip();
     }
-    if (art.faded) ctx.drawImage(art.faded, 0, 0, statue.cols, statue.rows);
+    const body = world.survival?.eclipse ? seasonalBody(art, world.survival.season) : art.faded;
+    if (body) ctx.drawImage(body, 0, 0, statue.cols, statue.rows);
     else ctx.drawImage(art.image, art.sx, art.sy, art.sw, art.sh, 0, 0, statue.cols, statue.rows);
     ctx.restore();
   }
@@ -199,7 +287,7 @@ function drawAttacks(ctx: CanvasRenderingContext2D, world: World) {
     drawPower(ctx, world);
     const run = world.finale;
     if (!run) return;
-    finaleFor(world.level)?.draw(ctx, world, run.data, run);
+    finaleFor(world.survival?.finalePower ?? world.level)?.draw(ctx, world, run.data, run);
     if (run.state === "stun") {
       // Stars circling the head: the statue is open.
       const eye = eyePoint(world.statue);
@@ -334,22 +422,49 @@ function drawPower(ctx: CanvasRenderingContext2D, world: World) {
   ctx.restore();
 }
 
+/** Resolve overlap after drift and edge clamping, so nearby hits still read at the corners. */
+export function rewardLabels(world: World) {
+  const labels: { text: string; x: number; y: number; half: number; age: number }[] = [];
+  const pending = world.survival?.popups;
+  if (!pending) return labels;
+  for (let i = pending.length - 1; i >= 0; i--) {
+    const p = pending[i];
+    const age = world.time - p.start;
+    const rise = world.particleScale < 1 ? 0 : age * 36;
+    const half = Math.min(world.w / 2, Math.ceil(p.text.length * 4.5) + 5);
+    const x = Math.min(world.w - half, Math.max(half, p.x));
+    const top = Math.min(world.h - 8, Math.max(18, p.y - rise));
+    const fits = (y: number) => y >= 18 && y <= world.h - 8 &&
+      !world.controls.some(r => x + half > r.x && x - half < r.x + r.w && y + 6 > r.y && y - 18 < r.y + r.h) &&
+      !labels.some(label => Math.abs(label.x - x) < label.half + half && Math.abs(label.y - y) < 18);
+    for (let d = 0; d < world.h; d += 20) {
+      const y = fits(top - d) ? top - d : fits(top + d) ? top + d : null;
+      if (y === null) continue;
+      labels.push({ text: p.text, x, y, half, age });
+      break;
+    }
+  }
+  return labels;
+}
+
 export function drawWorld(
   ctx: CanvasRenderingContext2D,
   world: World,
   art: StatueArt | null,
-  shake: { x: number; y: number }
+  shake: { x: number; y: number },
+  skin?: Skin,
 ) {
   ctx.clearRect(0, 0, world.w, world.h);
   ctx.save();
   ctx.translate(shake.x, shake.y);
 
+  if (world.survival?.eclipse) drawSky(ctx, world, world.survival.season);
   // The canvas statue only replaces the wallpaper once it is awake.
   if (art && world.phase !== "play") drawStatue(ctx, world, art);
 
   drawDamage(ctx, world);
 
-  for (const rock of world.rocks) drawRock(ctx, rock);
+  for (const rock of world.rocks) drawRock(ctx, rock, world.time);
   if (world.phase === "boss") drawAttacks(ctx, world);
 
   // Bullets: a bright streak along the flight path.
@@ -373,10 +488,10 @@ export function drawWorld(
   }
   ctx.globalAlpha = 1;
 
-  // "The pointer becomes the ship": a ring opens around it at the start.
-  if (world.time < 0.7 && world.ship.alive) {
-    const grow = world.time * 90;
-    ctx.globalAlpha = 1 - world.time / 0.7;
+  // A ring helps locate the ship on launch and after each perk pick.
+  if (world.phase === "play" && world.phaseTime < 0.7 && world.ship.alive) {
+    const grow = world.particleScale < 1 ? 20 : world.phaseTime * 90;
+    ctx.globalAlpha = 1 - world.phaseTime / 0.7;
     ctx.lineWidth = 3;
     ctx.strokeStyle = "#ffd800";
     ctx.strokeRect(
@@ -388,6 +503,28 @@ export function drawWorld(
     ctx.globalAlpha = 1;
   }
 
-  drawShip(ctx, world.ship, world.time, world.phoneMode ? TUNING.phone.shipScale : 1);
+  const scale = world.phoneMode ? TUNING.phone.shipScale : 1;
+  const { survival, ship } = world;
+  if (survival) {
+    for (let i = 0; ship.alive && i < survival.shields; i++) {
+      ctx.beginPath();
+      ctx.arc(ship.x, ship.y, (26 + 5 * i) * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = "#83f8ff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.font = "bold 14px monospace";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#211432";
+    ctx.fillStyle = "#fff398";
+    for (const { text, age, x, y } of rewardLabels(world)) {
+      ctx.globalAlpha = Math.min(1, (1 - age) * 3);
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
+  drawShip(ctx, ship, world.time, scale, skin, world.particleScale < 1);
   ctx.restore();
 }

@@ -5,13 +5,20 @@
  *
  * Phases: play (shoot the desktop, the statue gets angry) → awakening
  * (the statue wakes up) → boss (it throws marble, you chip it apart) →
- * crumbling → won. Losing every life at any point → lost.
+ * crumbling → choose a perk → play. Losing every life → lost.
+ * Isolated power simulations without survival options still end at "won".
  */
 
 import { validLevel } from "../../../lib/games/olympus/levels";
 import { finaleFor } from "./finales/index";
 import { FINALE, type FinaleKit, type FinaleRun } from "./finales/types";
 import { emptyResources, type Upgrades } from "../../../lib/games/olympus/resources";
+import {
+  addMarble, breakCombo, createSurvival, nextPower, offerPerks, popup, scoreHit, seededRandom, seasonColors,
+  type Perk, type PerkId, type Survival, type SurvivalOptions,
+} from "./survival";
+
+export { seededRandom, type Modifier, type Perk, type PerkId, type SurvivalOptions } from "./survival";
 
 export type Phase = "play" | "awakening" | "boss" | "crumbling" | "won" | "lost";
 
@@ -60,6 +67,12 @@ export type Rock = {
   thrown?: boolean;
   /** New powers use pale, shootable fragments with a finite lifetime. */
   power?: boolean;
+  /** Bonus marble, only found among the drifting desktop rocks. */
+  gold?: boolean;
+  /** Fresh fragments are visible and shootable before they can hurt the ship. */
+  armedAt?: number;
+  /** Frost chips hang in the air before scattering. */
+  frozenUntil?: number;
   /** Hits it still takes before it breaks (default one). */
   hp?: number;
   life?: number;
@@ -172,6 +185,8 @@ export type GameEvent =
   | { type: "laserCharge" }
   | { type: "laserFire" }
   | { type: "statueCrumbled" }
+  | { type: "draft"; choices: Perk[]; starter: boolean }
+  | { type: "shieldBurst" }
   | { type: "shipLost"; livesLeft: number }
   | { type: "won" }
   | { type: "lost" };
@@ -201,6 +216,7 @@ export type World = {
   lives: number;
   upgrades: Upgrades;
   score: number;
+  survival: Survival | null;
   /** Selects an attack profile, never a difficulty multiplier. */
   level: number;
   attack: PowerAttack;
@@ -230,6 +246,8 @@ export const TUNING = {
   joystick: { maxSpeed: 360, response: 14, brake: 22 },
   phone: { maxSpeed: 270, shipScale: 0.75 },
   ship: {
+    launchY: 0.36, // Clear of the sleeping wallpaper's head on large desktop screens.
+    launchSafety: 3,
     radius: 10,
     turn: 5.4, // rad/s (~310°/s)
     thrust: 560, // px/s²
@@ -249,6 +267,7 @@ export const TUNING = {
     start: 4,
     max: 8,
     spawnEvery: 4,
+    splinterGrace: 0.35,
     recallSpeed: 700, // px/s, flying back into the waking statue
   },
   window: { hp: 14, hitScore: 50, crashScore: 500, hitAnger: 1, crashAnger: 12 },
@@ -298,18 +317,6 @@ export const TUNING = {
 
 /** Where the statue's eye is, as a fraction of its box. */
 export const EYE = { x: 0.33, y: 0.265 };
-
-/** Small seeded random generator, so simulations can be repeated. */
-export function seededRandom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function between(random: () => number, min: number, max: number) {
   return min + random() * (max - min);
@@ -364,7 +371,9 @@ function makeRock(
 ): Rock {
   const { random, scale } = world;
   const [min, max] = TUNING.rock.speed[size];
-  const speed = between(random, min, max) * scale;
+  const run = world.survival;
+  const speed = between(random, min, max) * scale *
+    (run ? (1 + run.pressure * 0.25) * (run.modifier === "chaos" ? 1.25 : 1) : 1);
   const angle = direction ?? random() * Math.PI * 2;
   const corners = 9 + Math.floor(random() * 3);
   return {
@@ -386,8 +395,12 @@ function chipFromStatue(world: World): Rock {
   const { home } = world.statue;
   const x = home.x + home.w * between(random, 0.25, 0.75);
   const y = home.y + home.h * between(random, 0.3, 0.45);
-  burst(world, x, y, 10, MARBLE, 120, 300);
-  return keepOut(world, makeRock(world, 0, x, y, -Math.PI / 2 + between(random, -1.3, 1.3)));
+  const run = world.survival;
+  const gold = run && (run.eclipse || random() < 0.08 + run.perks.gold * 0.12);
+  burst(world, x, y, 10, gold ? GOLD : MARBLE, 120, 300);
+  const rock = makeRock(world, 0, x, y, -Math.PI / 2 + between(random, -1.3, 1.3));
+  if (gold) rock.gold = true;
+  return keepOut(world, rock);
 }
 
 /** Never start a hazard on the ship: slide it forward along its path to the edge of a 60px bubble. */
@@ -403,7 +416,7 @@ function keepOut(world: World, rock: Rock) {
 }
 
 function addDebris(world: World, t: TargetRect, count: number, colors: string[]) {
-  const { random } = world;
+  const random = world.survival?.effects ?? world.random;
   for (let i = 0; i < count && world.debris.length < TUNING.maxDebris; i++) {
     // Most of it lies along the bottom edge, like a pile.
     const drop = random() * random();
@@ -427,8 +440,11 @@ export function createWorld(opts: {
   phoneMode?: boolean;
   level?: number;
   upgrades?: Upgrades;
+  survival?: SurvivalOptions;
 }): World {
-  const upgrades = { ...(opts.upgrades ?? emptyResources().upgrades) };
+  const survival = opts.survival ? createSurvival(opts.survival) : null;
+  // An existing campaign save never confers a competitive advantage.
+  const upgrades = !survival && opts.upgrades ? { ...opts.upgrades } : emptyResources().upgrades;
   const world: World = {
     w: opts.w,
     h: opts.h,
@@ -438,12 +454,12 @@ export function createWorld(opts: {
     time: 0,
     ship: {
       x: opts.shipAt?.x ?? opts.w / 2,
-      y: opts.shipAt?.y ?? opts.h / 2,
+      y: opts.shipAt?.y ?? opts.h * (survival ? TUNING.ship.launchY : 0.5),
       vx: 0,
       vy: 0,
       angle: 0,
       alive: true,
-      safe: TUNING.ship.safeTime + upgrades.shield * 0.5,
+      safe: survival ? TUNING.ship.launchSafety : TUNING.ship.safeTime + upgrades.shield * 0.5,
       respawn: 0,
       thrusting: false,
     },
@@ -458,10 +474,11 @@ export function createWorld(opts: {
     scars: [],
     debris: [],
     anger: 0,
-    lives: TUNING.lives + upgrades.hull,
+    lives: survival?.modifier === "glass" ? 1 : TUNING.lives + upgrades.hull,
     upgrades,
     score: 0,
-    level: validLevel(opts.level) ? opts.level : 1,
+    survival,
+    level: survival ? (survival.modifier === "storm" ? 4 : 1) : validLevel(opts.level) ? opts.level : 1,
     attack: restingPower(opts.touch ?? false),
     finale: null,
     fireIn: 0,
@@ -470,15 +487,67 @@ export function createWorld(opts: {
     touch: opts.touch ?? false,
     controls: [],
     particleScale: opts.particleScale ?? 1,
-    random: opts.random,
+    random: opts.survival ? seededRandom(opts.survival.seed) : opts.random,
     lostSent: false,
   };
   // Let the revised encounters show more than one pattern before a focused burst wins.
-  if (world.level > 1) world.statue.hp = world.statue.maxHp = TUNING.powers.hp;
+  if (survival) world.statue.hp = world.statue.maxHp = 24;
+  else if (world.level > 1) world.statue.hp = world.statue.maxHp = TUNING.powers.hp;
   // The pointer "becomes" the ship.
   burst(world, world.ship.x, world.ship.y, 28, SPARK, 240);
   for (let i = 0; i < TUNING.rock.start; i++) world.rocks.push(chipFromStatue(world));
   return world;
+}
+
+/** Resolve one live offer. Only a defeated guardian resets the desktop. */
+export function choosePerk(world: World, id: PerkId): boolean {
+  const run = world.survival;
+  if (!run?.draft?.some(card => card.id === id)) return false;
+  const starter = world.phase === "play" && !run.lastPick && !run.defeated;
+  if (!starter && world.phase !== "crumbling") return false;
+  run.draft = null;
+  run.lastPick = id;
+  run.perks[id]++;
+  if (id === "repair") world.lives++;
+  if (id === "shield") run.shields++;
+  if (id === "cache") addMarble(run, 30);
+  if (starter) {
+    world.ship.safe = Math.max(world.ship.safe, 2);
+    return true;
+  }
+
+  world.level = nextPower(run, world.level, world.time);
+  // Falling pieces are culled from tiles. breakOrder retains the complete
+  // collision mask, including thin edges, across any number of resizes.
+  const { home, cols, rows, breakOrder } = world.statue;
+  const cover = Array<number>(cols * rows).fill(0);
+  for (const t of breakOrder) cover[t.row * cols + t.col] = t.solid ? 1 : 0.1;
+  const statue = world.statue = createStatue(home, cols, rows, cover);
+  statue.hp = statue.maxHp = 32 + Math.round(run.pressure * 32);
+  world.attack = restingPower(world.touch);
+  world.finale = null;
+  world.anger = 0;
+  world.fireIn = 0;
+  world.spawnIn = TUNING.rock.spawnEvery;
+  world.targets = [];
+  world.destroyedIcons = [];
+  world.crashedWindows = [];
+  world.windowHp = {};
+  world.scars = [];
+  world.debris = [];
+  world.bullets = [];
+  world.rocks = [];
+  world.particles = [];
+  run.popups = [];
+  breakCombo(run);
+  setPhase(world, "play");
+  Object.assign(world.ship, {
+    alive: true, thrusting: false, vx: 0, vy: 0, safe: TUNING.ship.launchSafety, respawn: 0,
+    x: world.w / 2, y: world.h * TUNING.ship.launchY, angle: 0,
+  });
+  avoidControls(world, world.ship);
+  for (let i = 0; i < TUNING.rock.start; i++) world.rocks.push(chipFromStatue(world));
+  return true;
 }
 
 /** Update where the windows and icons are (topmost first). Keeps their damage. */
@@ -535,10 +604,11 @@ function burst(
   gravity = 0
 ) {
   const n = Math.round(count * world.particleScale);
+  const random = world.survival?.effects ?? world.random;
   for (let i = 0; i < n && world.particles.length < TUNING.maxParticles; i++) {
-    const a = world.random() * Math.PI * 2;
-    const s = speed * (0.3 + world.random() * 0.7);
-    const life = 0.4 + world.random() * 0.6;
+    const a = random() * Math.PI * 2;
+    const s = speed * (0.3 + random() * 0.7);
+    const life = 0.4 + random() * 0.6;
     world.particles.push({
       x,
       y,
@@ -546,21 +616,23 @@ function burst(
       vy: Math.sin(a) * s,
       life,
       maxLife: life,
-      color: colors[Math.floor(world.random() * colors.length)],
-      size: world.random() < 0.3 ? 3 : 2,
+      color: colors[Math.floor(random() * colors.length)],
+      size: random() < 0.3 ? 3 : 2,
       gravity,
     });
   }
 }
 
 const MARBLE = ["#f2f2f2", "#d8d8d8", "#b8b8b8", "#909090"];
+const GOLD = seasonColors.eclipse;
 const ICON_BITS = ["#ffd800", "#000080", "#e04040", "#40c040", "#ffffff", "#a0662c"];
 const SPARK = ["#ffffe1", "#ffd800", "#ff8c1a"];
 const WINDOW_BITS = ["#c0c0c0", "#000080", "#ffffff", "#808080"];
 
 function addAnger(world: World, amount: number) {
   if (world.phase !== "play") return;
-  world.anger = Math.min(100, world.anger + amount);
+  const ceiling = world.survival && world.phaseTime < 8 ? 99 : 100;
+  world.anger = Math.min(ceiling, world.anger + amount);
 }
 
 function setPhase(world: World, phase: Phase) {
@@ -616,7 +688,16 @@ export function bossStage(world: World): 1 | 2 | 3 {
 }
 
 function loseShip(world: World, events: GameEvent[]) {
-  const { ship } = world;
+  const { ship, survival } = world;
+  if (survival && survival.shields > 0) {
+    survival.shields--;
+    ship.safe = 1.5;
+    burst(world, ship.x, ship.y, 26, ["#bbfaff", "#64cfef", "#ffffff"], 160);
+    popup(world, ship.x, ship.y - 35, "BLOCKED");
+    events.push({ type: "shieldBurst" });
+    return;
+  }
+  if (survival) breakCombo(survival);
   ship.alive = false;
   ship.respawn = TUNING.ship.respawnTime;
   world.lives -= 1;
@@ -651,7 +732,7 @@ function bossAttack(world: World, dt: number, events: GameEvent[]) {
         const chunk = makeRock(world, stage === 1 && random() < 0.5 ? 1 : 2, from.x, from.y, aim + turn);
         // Only half the small-screen shrink and slow-down: a phone is narrow, but the ship is just as far away.
         const small = (1 + world.scale) / 2;
-        const speed = between(random, slow, quick) * small;
+        const speed = between(random, slow, quick) * small * (1 + (world.survival?.pressure ?? 0) * 0.15);
         chunk.r = TUNING.rock.radius[chunk.size] * small;
         chunk.vx = Math.cos(aim + turn) * speed;
         chunk.vy = Math.sin(aim + turn) * speed;
@@ -711,7 +792,7 @@ function clearAttacks(world: World) {
   world.attack = restingPower(world.touch);
   world.rocks = [];
   // A lost ship restarts the finale quietly: no second reveal.
-  const finale = world.finale && world.statue.hp > 0 ? finaleFor(world.level) : null;
+  const finale = world.finale && world.statue.hp > 0 ? finaleFor(world.survival?.finalePower ?? world.level) : null;
   world.finale = finale ? { state: "rest", t: world.attack.t, data: finale.start(world, KIT) } : null;
   // The stage stays, so its announcement does not replay after a death.
   const { statue } = world;
@@ -760,8 +841,11 @@ function halo(world: World) {
 
 function fragment(world: World, x: number, y: number, angle: number, speed = TUNING.powers.speed) {
   if (world.rocks.length >= hazardLimit(world)) return null;
+  speed *= 1 + (world.survival?.pressure ?? 0) * 0.15;
   const rock = makeRock(world, 2, x, y, angle);
   rock.power = true;
+  // A still shield cannot be shifted along its trajectory by keepOut().
+  if (world.survival && !speed) rock.armedAt = world.time + TUNING.rock.splinterGrace;
   rock.life = pieceLife(world, speed);
   rock.vx = Math.cos(angle) * speed * world.scale;
   rock.vy = Math.sin(angle) * speed * world.scale;
@@ -860,12 +944,19 @@ const KIT: FinaleKit = {
 
 /** The Last Stand replaces the normal cycle once the statue is nearly beaten. False = not yet (or this power has none). */
 function lastStand(world: World, dt: number, events: GameEvent[]): boolean {
-  const finale = finaleFor(world.level);
+  const borrowed = world.survival?.finalePower;
+  const finale = finaleFor(borrowed ?? world.level);
   if (!finale) return false;
   const run = world.finale;
   if (!run) {
     if (world.statue.hp / world.statue.maxHp > FINALE.at) return false;
     world.attack = restingPower(world.touch);
+    // Each finale owns the entire stage. Never leave an old ring or orbit live
+    // behind an unrelated warning, including during the shot-proof reveal.
+    if (borrowed) {
+      world.rocks = [];
+      popup(world, world.w / 2, world.h * 0.52, finale.name.toUpperCase());
+    }
     world.finale = { state: "reveal", t: FINALE.reveal, data: finale.start(world, KIT) };
     events.push({ type: "lastStand", name: finale.name, hint: finale.hint });
     return true;
@@ -936,10 +1027,47 @@ function breakTile(world: World, tile: Tile, fromX: number, fromY: number) {
   tile.x = o.x;
   tile.y = o.y;
   const away = Math.atan2(o.y + o.h / 2 - fromY, o.x + o.w / 2 - fromX);
-  const speed = between(world.random, 120, 320);
+  const random = world.survival?.effects ?? world.random;
+  const speed = between(random, 120, 320);
   tile.vx = Math.cos(away) * speed;
   tile.vy = Math.sin(away) * speed - 160;
-  tile.spin = between(world.random, -6, 6);
+  tile.spin = between(random, -6, 6);
+}
+
+function volley(world: World, dt: number, events: GameEvent[]) {
+  const { ship, survival } = world;
+  const wings = survival?.perks.wing ?? 0;
+  const delay = Math.max(0.1, TUNING.bullet.cooldown - (survival?.perks.rapid ?? world.upgrades.blaster) * 0.02);
+  const life = TUNING.bullet.life * (survival?.perks.range ? 1.25 : 1);
+  const cap = survival ? (1 + Math.ceil(life / delay)) * (wings + 1) : TUNING.bullet.max;
+  if (world.bullets.length + wings + 1 > cap) return;
+  // Retain the overshoot of a held button without credit for time spent idle.
+  world.fireIn = (world.fireIn > -dt ? world.fireIn : 0) + delay;
+  const nose = TUNING.ship.nose * (world.phoneMode ? TUNING.phone.shipScale : 1);
+  const x = ship.x + Math.sin(ship.angle) * nose;
+  const y = ship.y - Math.cos(ship.angle) * nose;
+  for (let i = 0; i <= wings; i++) {
+    const angle = ship.angle + (i === 0 ? 0 : i === 1 ? -0.19 : 0.19);
+    world.bullets.push({
+      x, y, life, vx: Math.sin(angle) * TUNING.bullet.speed + ship.vx,
+      vy: -Math.cos(angle) * TUNING.bullet.speed + ship.vy,
+    });
+  }
+  burst(world, x, y, 4, SPARK, 110);
+  events.push({ type: "shot" });
+}
+
+/** A small course correction rewards near misses without aiming for the pilot. */
+function guideShot(b: Bullet, statue: Statue, dt: number) {
+  const eye = eyePoint(statue);
+  const dx = eye.x - b.x, dy = eye.y - b.y;
+  const offset = Math.atan2(b.vx * dy - b.vy * dx, b.vx * dx + b.vy * dy);
+  if (Math.abs(offset) > 0.55) return;
+  const turn = Math.min(1.7 * dt, Math.max(-1.7 * dt, offset));
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  const vx = b.vx;
+  b.vx = vx * cos - b.vy * sin;
+  b.vy = vx * sin + b.vy * cos;
 }
 
 /* ------------------------------------------------------------------ */
@@ -949,16 +1077,22 @@ function breakTile(world: World, tile: Tile, fromX: number, fromY: number) {
 export function step(world: World, input: Input, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
   dt = Math.min(0.1, Math.max(0, dt));
-  const { ship, statue } = world;
+  const { ship, statue, survival } = world;
   // After a loss the world keeps moving a little longer, so the explosion plays.
-  if (world.phase === "won") return events;
+  if (world.phase === "won" || world.lostSent || survival?.draft) return events;
 
   world.time += dt;
   world.phaseTime += dt;
+  if (survival) {
+    if (survival.combo && world.time >= survival.comboUntil) breakCombo(survival);
+    while (survival.popups.length && world.time - survival.popups[0].start >= 1) survival.popups.shift();
+  }
   if (world.phase === "awakening" && world.phaseTime < TUNING.awakenFreeze) return events;
 
   /* Ship */
   if (ship.alive) {
+    // Keep a full thumb push controllable on short landscape screens.
+    const phoneSpeed = survival ? Math.min(TUNING.phone.maxSpeed, Math.max(210, world.h * 0.7)) : TUNING.phone.maxSpeed;
     if (input.joystick) {
       const { x, y } = input.joystick;
       const magnitude = Math.hypot(x, y);
@@ -967,7 +1101,7 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
       if (ship.thrusting) {
         ship.angle = Math.atan2(x, -y);
         const blend = 1 - Math.exp(-TUNING.joystick.response * dt);
-        const maxSpeed = world.phoneMode ? TUNING.phone.maxSpeed : TUNING.joystick.maxSpeed;
+        const maxSpeed = world.phoneMode ? phoneSpeed : TUNING.joystick.maxSpeed;
         ship.vx += (x * scale * maxSpeed - ship.vx) * blend;
         ship.vy += (y * scale * maxSpeed - ship.vy) * blend;
       }
@@ -978,7 +1112,7 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
       if (input.thrust) {
         // Accelerate along the current heading without sideways momentum.
         // A phone keeps its slower speed with a Bluetooth keyboard too.
-        const maxSpeed = world.phoneMode ? TUNING.phone.maxSpeed : TUNING.ship.maxSpeed;
+        const maxSpeed = world.phoneMode ? phoneSpeed : TUNING.ship.maxSpeed;
         const speed = Math.min(maxSpeed, Math.hypot(ship.vx, ship.vy) + TUNING.ship.thrust * dt);
         ship.vx = Math.sin(ship.angle) * speed;
         ship.vy = -Math.cos(ship.angle) * speed;
@@ -1001,23 +1135,7 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
     ship.safe = Math.max(0, ship.safe - dt);
 
     world.fireIn -= dt;
-    if (input.fire && !fightOver(world) && world.fireIn <= 0 && world.bullets.length < TUNING.bullet.max) {
-      // Keep this tick's overshoot (an idle gun starts fresh), so the real rate matches the cooldown.
-      world.fireIn = (world.fireIn > -dt ? world.fireIn : 0) + TUNING.bullet.cooldown - world.upgrades.blaster * 0.02;
-      const dx = Math.sin(ship.angle);
-      const dy = -Math.cos(ship.angle);
-      const nose = TUNING.ship.nose * (world.phoneMode ? TUNING.phone.shipScale : 1);
-      world.bullets.push({
-        x: ship.x + dx * nose,
-        y: ship.y + dy * nose,
-        vx: dx * TUNING.bullet.speed + ship.vx,
-        vy: dy * TUNING.bullet.speed + ship.vy,
-        life: TUNING.bullet.life,
-      });
-      // Keep the muzzle flash without pushing the ship off course.
-      burst(world, ship.x + dx * nose, ship.y + dy * nose, 4, SPARK, 110);
-      events.push({ type: "shot" });
-    }
+    if (input.fire && !fightOver(world) && world.fireIn <= 0) volley(world, dt, events);
   } else if (world.lives > 0) {
     ship.respawn -= dt;
     if (ship.respawn <= 0) {
@@ -1049,6 +1167,7 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
   }
   for (const rock of world.rocks) {
     if (rock.life !== undefined) rock.life -= dt;
+    if (world.phase === "play" && rock.frozenUntil && world.time < rock.frozenUntil) continue;
     if (rock.orbit !== undefined) {
       if (!(world.level === 5 && world.attack.state === "warn" && world.attack.wave === 1)) rock.orbit += dt * 1.1;
       const radius = orbitRadius(world);
@@ -1058,7 +1177,18 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
     rock.x += rock.vx * dt;
     rock.y += rock.vy * dt;
     rock.angle += rock.spin * dt;
-    if (!rock.thrown && world.phase === "play") wrap(world, rock, rock.r);
+    if (!rock.thrown && world.phase === "play") {
+      if (survival?.eclipse && survival.season === "prism") {
+        if (rock.x < rock.r || rock.x > world.w - rock.r) {
+          rock.x = Math.min(world.w - rock.r, Math.max(rock.r, rock.x));
+          rock.vx = (rock.x === rock.r ? 1 : -1) * Math.abs(rock.vx);
+        }
+        if (rock.y < rock.r || rock.y > world.h - rock.r) {
+          rock.y = Math.min(world.h - rock.r, Math.max(rock.r, rock.y));
+          rock.vy = (rock.y === rock.r ? 1 : -1) * Math.abs(rock.vy);
+        }
+      } else wrap(world, rock, rock.r);
+    }
   }
   // Thrown marble that missed leaves the screen for good.
   world.rocks = world.rocks.filter(
@@ -1068,11 +1198,23 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
   if (world.phase === "play") {
     world.spawnIn -= dt;
     if (world.spawnIn <= 0) {
-      world.spawnIn = TUNING.rock.spawnEvery;
+      world.spawnIn = TUNING.rock.spawnEvery - (survival?.pressure ?? 0) * 1.5;
       if (world.rocks.length < TUNING.rock.max - 2) world.rocks.push(chipFromStatue(world));
     }
-    addAnger(world, TUNING.angerPerSecond * dt);
-    if (world.anger >= 100 || world.phaseTime >= TUNING.maxPlayTime) {
+    const interval = survival
+      ? (survival.defeated ? 25 - survival.pressure * 9 : 35) *
+        ((survival.eclipse && survival.season === "eclipse") || survival.modifier === "storm" ? 0.5 : 1)
+      : TUNING.maxPlayTime;
+    addAnger(world, (survival ? 100 / interval : TUNING.angerPerSecond) * dt);
+    // An early decision lets even a short flight try a build. Wait until the
+    // pilot has control after a respawn, and never open a menu on an idle ship.
+    if (survival && !survival.lastPick && !survival.defeated && world.score > 0 &&
+        (survival.destroyed >= 3 || world.anger >= 55)) {
+      if (world.phaseTime >= 8 && ship.alive && ship.safe <= 1.25) {
+        events.push({ type: "draft", starter: true, choices: offerPerks(survival, world.lives, true) });
+        return events;
+      }
+    } else if (world.anger >= 100 || world.phaseTime >= interval) {
       world.anger = 100;
       setPhase(world, "awakening");
       events.push({ type: "statueAwake" });
@@ -1112,6 +1254,7 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
   for (const b of world.bullets) {
     b.life -= dt;
     if (b.life <= 0) continue;
+    if (survival?.perks.guide && world.phase === "boss") guideShot(b, statue, dt);
     // Short hops, so a fast shot cannot skip a small rock or a phone-sized statue tile.
     const hops = Math.ceil((Math.hypot(b.vx, b.vy) * dt) / 3) || 1;
     let hit = false;
@@ -1128,6 +1271,7 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
   /* Ship vs rocks (not while the chips fly home, or a Last Stand is revealed: that would be unfair) */
   if (ship.alive && ship.safe <= 0 && world.phase !== "awakening" && world.finale?.state !== "reveal") {
     for (const rock of world.rocks) {
+      if (rock.armedAt !== undefined && world.time < rock.armedAt) continue;
       const reach = rock.r * 0.85 + TUNING.ship.radius * (world.phoneMode ? TUNING.phone.shipScale : 1);
       if ((rock.x - ship.x) ** 2 + (rock.y - ship.y) ** 2 < reach * reach) {
         loseShip(world, events);
@@ -1147,8 +1291,12 @@ export function step(world: World, input: Input, dt: number): GameEvent[] {
 
   /* Phase endings */
   if (world.phase === "crumbling" && world.phaseTime >= TUNING.crumbleTime) {
-    setPhase(world, "won");
-    events.push({ type: "won" });
+    if (survival) {
+      events.push({ type: "draft", starter: false, choices: offerPerks(survival, world.lives) });
+    } else {
+      setPhase(world, "won");
+      events.push({ type: "won" });
+    }
   }
   if (world.phase === "lost" && world.phaseTime >= TUNING.lostDelay && !world.lostSent) {
     world.lostSent = true;
@@ -1179,21 +1327,30 @@ function hitSomething(world: World, b: Bullet, events: GameEvent[]): boolean {
     // A tough piece only chips: bonus marble, and it flies on.
     if (rock.hp && rock.hp > 1) {
       rock.hp -= 1;
-      world.score += TUNING.rock.score[2];
+      scoreHit(world, TUNING.rock.score[2], 1);
       burst(world, b.x, b.y, 6, MARBLE, 140);
       events.push({ type: "rockBroken", size: 2 });
       return true;
     }
     world.rocks.splice(i, 1);
-    world.score += TUNING.rock.score[rock.size];
+    scoreHit(world, TUNING.rock.score[rock.size], 1, true);
     addAnger(world, TUNING.rock.anger[rock.size]);
-    burst(world, rock.x, rock.y, 10 + (2 - rock.size) * 6, MARBLE, 160);
+    if (rock.gold && world.survival) {
+      const bonus = addMarble(world.survival, 20);
+      popup(world, rock.x, rock.y, `+${bonus} MARBLE`);
+    }
+    burst(world, rock.x, rock.y, 10 + (2 - rock.size) * 6, rock.gold ? GOLD : MARBLE, 160);
     events.push({ type: "rockBroken", size: rock.size });
     if (rock.size < 2 && !rock.power) {
       const next = (rock.size + 1) as 1 | 2;
       const heading = Math.atan2(rock.vy, rock.vx);
-      for (const turn of [-0.6, 0.6]) {
-        world.rocks.push(makeRock(world, next, rock.x, rock.y, heading + turn + between(random, -0.2, 0.2)));
+      const season = world.survival?.eclipse ? world.survival.season : null;
+      const turns = season === "nova" && rock.size === 0 ? [-0.8, 0, 0.8] : [-0.6, 0.6];
+      for (const turn of turns) {
+        const piece = makeRock(world, next, rock.x, rock.y, heading + turn + between(random, -0.2, 0.2));
+        if (season === "frost") piece.frozenUntil = world.time + 0.75;
+        if (world.survival) piece.armedAt = (piece.frozenUntil ?? world.time) + TUNING.rock.splinterGrace;
+        world.rocks.push(piece);
       }
     }
     return true;
@@ -1211,7 +1368,7 @@ function hitSomething(world: World, b: Bullet, events: GameEvent[]): boolean {
     if (b.x < t.x || b.x > t.x + t.w || b.y < t.y || b.y > t.y + t.h) continue;
     if (t.kind === "icon") {
       world.destroyedIcons.push(t.id);
-      world.score += TUNING.icon.score;
+      scoreHit(world, TUNING.icon.score, 3, true);
       addAnger(world, TUNING.icon.anger);
       burst(world, t.x + t.w / 2, t.y + t.h / 2, 26, ICON_BITS, 200, 300);
       addDebris(world, t, 14, ICON_BITS);
@@ -1221,14 +1378,14 @@ function hitSomething(world: World, b: Bullet, events: GameEvent[]): boolean {
       world.windowHp[t.id] = hp;
       burst(world, b.x, b.y, 8, SPARK, 150);
       if (hp > 0) {
-        world.score += TUNING.window.hitScore;
+        scoreHit(world, TUNING.window.hitScore, 0);
         addAnger(world, TUNING.window.hitAnger);
         world.scars.push({ id: t.id, x: Math.round(b.x), y: Math.round(b.y) });
         events.push({ type: "windowHit", id: t.id, left: hp });
       } else {
         world.crashedWindows.push(t.id);
         delete world.windowHp[t.id];
-        world.score += TUNING.window.crashScore;
+        scoreHit(world, TUNING.window.crashScore, 12, true);
         addAnger(world, TUNING.window.crashAnger);
         burst(world, t.x + t.w / 2, t.y + t.h / 2, 30, WINDOW_BITS, 220, 300);
         world.scars = world.scars.filter((s) => s.id !== t.id);
@@ -1252,13 +1409,14 @@ function hitSomething(world: World, b: Bullet, events: GameEvent[]): boolean {
   return false;
 }
 
-/** One bullet on the statue: lose a hit point and shed tiles until the picture matches the health bar. */
+/** A hit sheds tiles until the picture matches the health bar. */
 function damageStatue(world: World, b: Bullet, events: GameEvent[]) {
-  const { statue } = world;
-  statue.hp -= 1;
-  world.score += TUNING.statue.hitScore;
+  const { statue, survival } = world;
+  const damage = (survival?.modifier === "glass" ? 3 : 1) + (survival?.lastPick === "charge" ? 1 : 0);
+  statue.hp -= damage;
+  scoreHit(world, TUNING.statue.hitScore, 1);
   events.push({ type: "statueHit" });
-  burst(world, b.x, b.y, 8, MARBLE, 140, 500);
+  burst(world, b.x, b.y, 8, survival?.eclipse ? seasonColors[survival.season] : MARBLE, 140, 500);
   // Break tiles until the picture matches the health bar again.
   const keep = Math.ceil((statue.breakOrder.length * Math.max(0, statue.hp)) / statue.maxHp);
   while (statue.breakOrder.length - statue.broken > keep) {
@@ -1270,6 +1428,14 @@ function damageStatue(world: World, b: Bullet, events: GameEvent[]) {
     statue.hp = 0;
     clearAttacks(world);
     world.score += TUNING.statue.crumbleScore;
+    if (survival) {
+      survival.defeated++;
+      if (survival.eclipse) survival.eclipses++;
+      const bonus = addMarble(survival, 50 + (survival.eclipse ? 100 : 0) + (survival.lastPick === "bounty" ? 80 : 0));
+      const eye = eyePoint(statue);
+      burst(world, eye.x, eye.y, 75, survival.eclipse ? seasonColors[survival.season] : SPARK, 275, 350);
+      popup(world, eye.x, eye.y - 20, `+${bonus} MARBLE`);
+    }
     world.rocks = [];
     setPhase(world, "crumbling");
     events.push({ type: "statueCrumbled" });

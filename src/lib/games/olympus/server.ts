@@ -3,7 +3,11 @@ import "server-only";
 import { createHmac, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { NextRequest, NextResponse } from "next/server";
-import { GAME_VERSION, LeaderboardError, SESSION_SECONDS, checkHaul, type LevelResult } from "./leaderboard";
+import {
+  GAME_VERSION, LeaderboardError, SESSION_SECONDS, SURVIVAL_VERSION, checkHaul,
+  maxSurvivalScore, parseSurvivalResult, type parseSurvivalStart, type LevelResult,
+  type Challenge, type ScoreBoard, type SurvivalResult, type SurvivalTicket,
+} from "./leaderboard";
 
 import { LAST_LEVEL, progressAt, type Progress } from "./levels";
 import type { SharedScore } from "./sharing";
@@ -17,6 +21,7 @@ function environment() {
 }
 
 function scoreVersion() { return `${GAME_VERSION}:${environment()}`; }
+function survivalVersion() { return `${SURVIVAL_VERSION}:${environment()}`; }
 
 function secret() {
   const value = process.env.OLYMPUS_SECRET;
@@ -270,6 +275,81 @@ export async function scores(id: string | null) {
   `;
 }
 
+/** A ticket locks the rules and official UTC date before the game starts. */
+export async function startSurvival(id: string, { mode, day, epoch }: ReturnType<typeof parseSurvivalStart>): Promise<SurvivalTicket> {
+  const sql = database();
+  const token = randomBytes(32).toString("hex");
+  const rows = await sql`
+    INSERT INTO olympus_survival (token_hash, id, player_id, player_epoch, game_version, mode, challenge_day)
+    SELECT ${tokenHash(token)}, ${randomUUID()}, p.player_id, p.epoch, ${survivalVersion()}, ${mode},
+      CASE WHEN ${mode}::text = 'daily' THEN (now() AT TIME ZONE 'UTC')::date END
+    FROM olympus_progress p JOIN olympus_players u ON u.id = p.player_id AND u.environment = p.environment
+    WHERE p.player_id = ${id} AND p.environment = ${environment()} AND p.epoch = ${epoch}
+      AND (${mode}::text = 'endless' OR ${day}::text = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD'))
+    RETURNING mode, to_char(challenge_day, 'YYYY-MM-DD') AS day,
+      to_char(started_at AT TIME ZONE 'UTC', 'YYYY-"Q"Q') AS season`;
+  if (!rows.length) throw new LeaderboardError(mode === "daily"
+    ? "The daily challenge or player changed. Reopen Olympus for today’s flight."
+    : "Your player changed. Reopen Olympus before starting a ranked flight.", 409);
+  return { token, mode: rows[0].mode, day: rows[0].day, season: rows[0].season };
+}
+
+/**
+ * One terminal result per ticket. Taking a break (even for an hour) never ends a flight.
+ * The server only publishes the score. Cosmetic earnings are kept with the local profile,
+ * so posting or retrying a score cannot award currency or alter a classic save.
+ */
+export async function finishSurvival(id: string, token: string, result: SurvivalResult): Promise<Progress> {
+  const { score, durationMs, statues } = parseSurvivalResult(result);
+  const sql = database();
+  const rows = await sql`
+    UPDATE olympus_survival s SET finished_at = COALESCE(s.finished_at, now()),
+      score = ${score}, duration_ms = ${durationMs}, statues = ${statues}
+    FROM olympus_progress p
+    WHERE s.token_hash = ${tokenHash(token)} AND s.player_id = ${id} AND s.game_version = ${survivalVersion()}
+      AND p.player_id = s.player_id AND p.environment = ${environment()} AND p.epoch = s.player_epoch
+      AND s.hidden = false
+      AND ${durationMs} <= EXTRACT(EPOCH FROM (now() - s.started_at)) * 1000 + 2000
+      AND (s.mode = 'daily' OR ${score}::bigint <= ${maxSurvivalScore(durationMs, statues, "endless")}::numeric)
+      AND (s.finished_at IS NULL OR (s.score = ${score} AND s.duration_ms = ${durationMs} AND s.statues = ${statues}))
+    RETURNING p.*`;
+  if (!rows.length) throw new LeaderboardError("This flight doesn’t match an active ticket or its saved score.", 409);
+  return rowProgress(rows[0]);
+}
+
+export async function survivalScores(id: string | null, board: Exclude<ScoreBoard, "classic">, day?: string) {
+  const sql = database();
+  return sql`
+    SELECT r.id, p.name, r.score::float8 AS score, r.statues, r.duration_ms::float8 AS "durationMs",
+      r.finished_at AS "createdAt", r.rank, COALESCE(r.player_id = ${id}::uuid, false) AS "isYou"
+    FROM olympus_survival_standings r JOIN olympus_players p ON p.id = r.player_id
+    WHERE r.game_version = ${survivalVersion()} AND p.environment = ${environment()} AND r.board = ${board}
+      AND r.challenge_day IS NOT DISTINCT FROM ${day ?? null}::date
+      AND (r.rank <= 10 OR r.player_id = ${id}::uuid)
+    ORDER BY r.rank`;
+}
+
+/** A podium medal belongs to this exact flight, frozen on its first share. */
+export async function createSurvivalShare(id: string, token: string): Promise<SharedScore> {
+  const sql = database();
+  const rows = await sql`
+    UPDATE olympus_survival s SET shared_at = COALESCE(s.shared_at, now()),
+      share_rank = CASE WHEN s.shared_at IS NOT NULL THEN s.share_rank ELSE (
+        SELECT r.rank FROM olympus_survival_standings r
+        WHERE r.game_version = s.game_version AND r.id = s.id AND r.rank <= 3
+          AND r.board = CASE WHEN s.mode = 'daily' THEN 'daily' ELSE 'all' END
+          AND r.challenge_day IS NOT DISTINCT FROM s.challenge_day
+      ) END
+    FROM olympus_players p
+    WHERE s.token_hash = ${tokenHash(token)} AND s.player_id = ${id} AND s.game_version = ${survivalVersion()}
+      AND p.id = s.player_id AND p.environment = ${environment()}
+      AND s.finished_at IS NOT NULL AND s.hidden = false
+    RETURNING s.id, p.name, s.mode, to_char(s.challenge_day, 'YYYY-MM-DD') AS day, s.score::float8 AS score,
+      s.statues, s.duration_ms::float8 AS "durationMs", s.share_rank AS rank, s.shared_at AS "sharedAt"`;
+  if (!rows.length) throw new LeaderboardError("Only your saved, visible scores can be shared.", 409);
+  return rows[0] as SharedScore;
+}
+
 export async function createShare(id: string, token: string): Promise<SharedScore> {
   const sql = database();
   // A medal needs a podium campaign and a haul that counts toward it. Freeze the first snapshot.
@@ -306,8 +386,23 @@ export async function createShare(id: string, token: string): Promise<SharedScor
   return rows[0] as SharedScore;
 }
 
+const publicId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Only a current, explicitly shared score can set the goal in someone else's game.
+export async function challengeTarget(id: string): Promise<Challenge | null> {
+  if (!publicId.test(id)) return null;
+  const sql = database();
+  const rows = await sql`
+    SELECT p.name, s.mode, to_char(s.challenge_day, 'YYYY-MM-DD') AS day, s.score::float8 AS score
+    FROM olympus_survival s JOIN olympus_players p ON p.id = s.player_id
+    WHERE s.id = ${id} AND s.game_version = ${survivalVersion()} AND p.environment = ${environment()}
+      AND s.shared_at IS NOT NULL AND s.hidden = false
+      AND (s.challenge_day IS NULL OR s.challenge_day = (now() AT TIME ZONE 'UTC')::date)`;
+  return (rows[0] as Challenge | undefined) ?? null;
+}
+
 export async function sharedScore(id: string): Promise<SharedScore | null> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return null;
+  if (!publicId.test(id)) return null;
   const sql = database();
   // Historical shares survive game updates, but never cross environments or moderation.
   const rows = await sql`SELECT s.id, s.player_name AS name, s.score, s.run AS level, s.outcome,
@@ -315,7 +410,17 @@ export async function sharedScore(id: string): Promise<SharedScore | null> {
     FROM olympus_shares sh JOIN olympus_sessions s ON s.id = sh.session_id
     WHERE s.id = ${id} AND s.game_version LIKE ${`%:${environment()}`}
       AND s.published_at IS NOT NULL AND s.player_name IS NOT NULL AND s.hidden = false`;
-  return (rows[0] as SharedScore | undefined) ?? null;
+  if (rows.length) return rows[0] as SharedScore;
+  const survival = await sql`
+    SELECT s.id, p.name, s.mode, to_char(s.challenge_day, 'YYYY-MM-DD') AS day, s.score::float8 AS score,
+      s.game_version <> ${survivalVersion()} AS archived,
+      s.statues, s.duration_ms::float8 AS "durationMs", s.share_rank AS rank, s.shared_at AS "sharedAt"
+    FROM olympus_survival s JOIN olympus_players p ON p.id = s.player_id
+    WHERE s.id = ${id} AND s.game_version LIKE ${`%:${environment()}`} AND p.environment = ${environment()}
+      AND s.shared_at IS NOT NULL AND s.finished_at IS NOT NULL AND s.hidden = false`;
+  if (!survival.length) return null;
+  const { archived, ...card } = survival[0];
+  return (archived ? { ...card, archived: true } : card) as SharedScore;
 }
 
 export { randomUUID };

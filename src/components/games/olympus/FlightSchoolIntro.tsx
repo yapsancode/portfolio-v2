@@ -91,9 +91,10 @@ function Controls({ step, touch }: { step: number; touch: boolean }) {
   );
 }
 
-export default function FlightSchoolIntro({ touch, onStart }: {
+export default function FlightSchoolIntro({ touch, onStart, onBack }: {
   touch: boolean;
   onStart: (e: MouseEvent<HTMLButtonElement>) => void;
+  onBack: () => void;
 }) {
   const [step, setStep] = useState(0);
   const id = useId();
@@ -104,7 +105,9 @@ export default function FlightSchoolIntro({ touch, onStart }: {
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [step]);
 
   return (
-    <section aria-labelledby={id} className={styles.window}>
+    <section aria-labelledby={id} className={styles.window} onKeyDown={event => {
+      if (event.key === "Escape") { event.stopPropagation(); onBack(); }
+    }}>
       <div className={poster ? styles.posterBar : styles.bar}>
         <span id={id}>Olympus Flight School</span>
         <span> {step + 1} / {lessons.length}</span>
@@ -117,7 +120,7 @@ export default function FlightSchoolIntro({ touch, onStart }: {
               <span className="sr-only">Lesson {step + 1} of {lessons.length}. </span>
               You woke<br />the<br />wallpaper.
             </h2>
-            <p id={`${id}-copy`}>When ANGER fills, the statue wakes.<br />Fire at its body to chip away its health.</p>
+            <p id={`${id}-copy`}>When ANGER fills, the statue wakes.<br />Break it, pick an upgrade and survive the next one.</p>
           </div>
         </div>
       ) : <div className={styles.body}>
@@ -126,7 +129,7 @@ export default function FlightSchoolIntro({ touch, onStart }: {
         </h2>
         <div id={`${id}-copy`} className={styles.copy}>
           <p>{touch ? lesson.touch : lesson.keyboard}</p>
-          {step === 2 && <p className={styles.tip}>Save your marble for future ship upgrades.</p>}
+          {step === 2 && <p className={styles.tip}>Spend marble on new looks in the Collection.</p>}
         </div>
         <div className={styles.visual}>
           <FlightDiagram step={step} />
@@ -135,7 +138,7 @@ export default function FlightSchoolIntro({ touch, onStart }: {
       </div>}
       <div className={`${styles.footer} ${poster ? styles.posterFooter : ""}`}>
         {!poster && <button type="button" className={styles.skip} onClick={onStart}>Skip tutorial</button>}
-        <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+        <button type="button" onClick={() => step ? setStep(step - 1) : onBack()}>Back</button>
         <button type="button" className={styles.primary} onClick={step === lessons.length - 1 ? onStart : () => setStep(step + 1)}>
           {step === lessons.length - 1 ? "Start game" : "Next"}
         </button>

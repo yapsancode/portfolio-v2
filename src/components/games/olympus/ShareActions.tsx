@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { challengeText, shareDate, shareImagePath, sharePath, type SharedScore } from "@/lib/games/olympus/sharing";
+import { challengeText, scoreSummary, shareDate, shareImagePath, sharePath, type SharedScore } from "@/lib/games/olympus/sharing";
 
-export default function ShareActions({ score }: { score: SharedScore }) {
+export default function ShareActions({ score, archived = false }: { score: SharedScore; archived?: boolean }) {
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [imageError, setImageError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -35,25 +35,25 @@ export default function ShareActions({ score }: { score: SharedScore }) {
     setSharing(true); setMessage("");
     try {
       if (image && navigator.canShare?.({ files: [image.file] })) {
-        await navigator.share({ files: [image.file], title: "Olympus · Challenge accepted", text: challengeText(score), url: url() });
+        await navigator.share({ files: [image.file], title: "Olympus · Score card", text: challengeText(score), url: url() });
       } else {
-        await navigator.share({ title: "Beat my Olympus haul", text: challengeText(score), url: url() });
+        await navigator.share({ title: "Olympus · Score card", text: challengeText(score), url: url() });
       }
       setMessage("Handed to your share menu. Finish posting in your chosen app.");
     } catch (error) {
       // Closing the share sheet is normal; never start another share automatically.
-      if (!(error instanceof Error && error.name === "AbortError")) setMessage("Sharing is unavailable here. Save the image or copy the challenge instead.");
+      if (!(error instanceof Error && error.name === "AbortError")) setMessage("Sharing is unavailable here. Save the image or copy the link instead.");
     } finally { setSharing(false); }
   };
   const copy = async () => {
     const text = `${challengeText(score)}\n${url()}`;
     try {
       await navigator.clipboard.writeText(text);
-      setMessage("Challenge copied. Paste it into your post or message.");
+      setMessage("Link copied. Paste it into your post or message.");
       setManualCopy("");
     } catch {
       setManualCopy(text);
-      setMessage("Select and copy the challenge below.");
+      setMessage("Select and copy the message below.");
     }
   };
 
@@ -61,18 +61,18 @@ export default function ShareActions({ score }: { score: SharedScore }) {
     <div className="olympus-share-content">
       <div className="olympus-share-preview" aria-busy={!image && !imageError}>
         {image ? <Image unoptimized src={image.url} width={1200} height={630}
-          alt={`${score.name}: ${score.score.toLocaleString("en")} marble collected, level ${score.level} ${score.outcome === "won" ? "cleared" : "reached"}${score.rank ? `, number ${score.rank} when this card was created on ${shareDate(score.sharedAt)}` : ""}. Think you can beat it?`} />
-          : imageError ? <div><p>The card couldn’t load. You can still copy the challenge.</p>
+          alt={`${score.name} · ${scoreSummary(score)}${score.rank ? ` · #${score.rank} on ${shareDate(score.sharedAt)}` : ""}`} />
+          : imageError ? <div><p>The card couldn’t load. You can still copy the link.</p>
             <button className="olympus-score-link" type="button" onClick={() => { setImageError(false); setAttempt(value => value + 1); }}>Retry card</button></div>
-            : <p role="status">Preparing your haul card<span aria-hidden="true">...</span></p>}
+            : <p role="status">Preparing the score card<span aria-hidden="true">...</span></p>}
       </div>
       <div className="olympus-share-actions">
         {nativeShare && <button type="button" className="olympus-button olympus-button-primary" disabled={sharing} onClick={share}>{sharing ? "Sharing..." : "Share"}</button>}
         {image && <a className={`olympus-button${nativeShare ? "" : " olympus-button-primary"}`} href={image.url} download={image.file.name}>Save image</a>}
-        <button type="button" className="olympus-button" onClick={copy}>Copy challenge</button>
+        <button type="button" className="olympus-button" onClick={copy}>{archived ? "Copy score link" : "Copy challenge"}</button>
       </div>
-      <p className="olympus-share-feedback" role="status">{message || "Your haul. Their next challenge."}</p>
-      {manualCopy && <textarea className="olympus-share-copy" aria-label="Challenge text to copy" readOnly value={manualCopy} onFocus={event => event.target.select()} />}
+      <p className="olympus-share-feedback" role="status">{message || (archived ? "Share a link to this flight." : "Copy a link to challenge a friend.")}</p>
+      {manualCopy && <textarea className="olympus-share-copy" aria-label="Score text to copy" readOnly value={manualCopy} autoFocus onFocus={event => event.target.select()} />}
       <p className="olympus-share-note">{score.rank ? `#${score.rank} when this card was created · ${shareDate(score.sharedAt)} (UTC). Rankings can change.` : "A saved result from Olympus."} Save the image to post it to Stories.</p>
     </div>
   );

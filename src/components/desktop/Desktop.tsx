@@ -2,10 +2,11 @@
 
 import { lazy, Suspense, useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Progress } from "@/lib/games/olympus/levels";
+import { startFlight, type Flight } from "@/lib/games/olympus/arcade";
 import Image from "next/image";
 import { site, desktopIcons, windowDefaults } from "@/config/site";
 import type { DesktopIconId, WindowId } from "@/config/site";
-import { unlockSound } from "@/components/games/olympus/sound";
+import { closeSound, unlockSound } from "@/components/games/olympus/sound";
 import { enterGameFullscreen, leaveGameFullscreen } from "@/components/games/olympus/fullscreen";
 import { usesTouchControls } from "@/components/games/olympus/touch-controls";
 import { GameContext, type GameControls } from "@/components/games/olympus/GameContext";
@@ -236,10 +237,11 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
   // Olympus runs over the whole desktop. While it does, shot-down icons are
   // hidden, crashed windows are minimized and the statue may be "awake".
   // Ending the game puts all of it back.
-  // `attemptId` remounts the game; progress selects the saved level and power.
+  // Each flight begins with a fresh loadout. Progress identifies the pilot.
   const [game, setGame] = useState<{
     attemptId: number;
     progress: Progress;
+    flight: Flight;
     touchDevice: boolean;
   } | null>(null);
   const [destroyedIcons, setDestroyedIcons] = useState<DesktopIconId[]>([]);
@@ -288,17 +290,17 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
   const gameControls: GameControls = {
     open: () => openWindow("olympus"),
     close: () => dispatch({ type: "CLOSE", id: "olympus" }),
-    start: (progress) => {
+    start: (progress, flight) => {
       unlockSound(); // browsers only allow sound from inside a click
       enterGameFullscreen();
       // On phones the title screen is full-screen, so play on the bare desktop.
       dispatch(isMobile ? { type: "CLOSE_ALL" } : { type: "CLOSE", id: "olympus" });
       setStatueReturning(false);
-      setGame({ attemptId: (game?.attemptId ?? 0) + 1, progress, touchDevice: usesTouchControls() });
+      setGame({ attemptId: 1, progress, flight, touchDevice: usesTouchControls() });
     },
   };
 
-  const endGame = (replay: boolean, progress?: Progress) => {
+  const restoreDesktop = () => {
     for (const id of crashedWindows) {
       if (state.windows.find((w) => w.id === id)?.minimized) dispatch({ type: "FOCUS", id });
     }
@@ -306,15 +308,24 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
     setDestroyedIcons([]);
     if (statueHidden) setStatueReturning(true);
     setStatueHidden(false);
-    setGame(
-      replay && game ? { attemptId: game.attemptId + 1, progress: progress ?? game.progress, touchDevice: game.touchDevice } : null
-    );
-    if (!replay) {
-      leaveGameFullscreen();
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('[data-icon-id="games"]')?.focus()
-      );
+  };
+
+  const endGame = (destination: "replay" | "menu" | "desktop") => {
+    restoreDesktop();
+    closeSound();
+    if (destination === "replay" && game) {
+      unlockSound();
+      enterGameFullscreen();
+      setGame({
+        ...game, attemptId: game.attemptId + 1,
+        flight: startFlight(game.flight.mode, false, game.flight.challenge),
+      });
+      return;
     }
+    setGame(null);
+    leaveGameFullscreen();
+    if (destination === "menu") openWindow("olympus");
+    else requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-icon-id="games"]')?.focus());
   };
 
   const renderWindow = (win: WindowState) => {
@@ -410,7 +421,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           ref={nav}
           inert={playing}
           aria-label="Desktop icons"
-          className="pointer-events-none absolute flex flex-col flex-wrap content-start items-start gap-1"
+          className={`pointer-events-none absolute flex flex-col flex-wrap content-start items-start gap-1${game?.flight.mode === "daily" ? " olympus-daily-icons" : ""}`}
           style={{
             left: "max(8px, env(safe-area-inset-left))",
             right: "max(8px, env(safe-area-inset-right))",
@@ -433,13 +444,14 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
         </nav>
 
         {/* Windows layer (drag bounds = desktop area above the taskbar) */}
+        {/* Every daily flight has the same six targets. Keep other windows intact underneath. */}
         {isMobile ? (
           <div className="contents" inert={playing}>{state.windows.map(renderWindow)}</div>
         ) : (
           <div
             inert={playing}
             className="pointer-events-none absolute inset-x-0 top-0 z-20"
-            style={{ bottom: TASKBAR_HEIGHT }}
+            style={{ bottom: TASKBAR_HEIGHT, display: game?.flight.mode === "daily" ? "none" : undefined }}
           >
             {state.windows.map(renderWindow)}
           </div>
@@ -451,13 +463,15 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
               key={game.attemptId}
               touchDevice={game.touchDevice}
               progress={game.progress}
+              flight={game.flight}
               windows={state.windows.map((w) => ({ id: w.id, zIndex: w.zIndex, minimized: w.minimized }))}
               onIconDestroyed={(id) => setDestroyedIcons((list) => [...list, id])}
               onWindowCrashed={(id) => {
                 dispatch({ type: "MINIMIZE", id });
                 setCrashedWindows((list) => [...list, id]);
               }}
-              onStatueAwake={() => setStatueHidden(true)}
+              onStatueAwake={() => { setStatueReturning(false); setStatueHidden(true); }}
+              onRestore={restoreDesktop}
               onEnd={endGame}
             />
           </Suspense>

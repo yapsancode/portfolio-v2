@@ -86,6 +86,8 @@
   text-underline-offset: .16em;
 }
 .notes p { font-size: clamp(14px, 1.9cqw, 20px); line-height: 1.35; text-wrap: pretty; }
+.memo { margin-top: 20px; border-top: 1px dashed #94755e; font-size: clamp(14px, 1.9cqw, 18px); line-height: 1.35; }
+.memo p { margin-top: 10px; }
 
 .footer {
   display: flex;
@@ -110,6 +112,8 @@
 .footer button:focus-visible, .paper:focus-visible { outline: 2px dotted #432d17; outline-offset: -4px; }
 
 @container (max-width: 435px) {
+  .footer { gap: 6px; }
+  .footer button { padding-inline: 6px; min-width: 50px; font-size: 17px; }
   .sheet { max-width: 390px; padding: 24px 22px; }
   .notes { grid-template-columns: 1fr; gap: 26px; }
   .notes h2 { font-size: 21px; }

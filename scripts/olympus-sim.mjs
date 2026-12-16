@@ -1,6 +1,6 @@
 // Robot players for Olympus. They play the real rules (olympus.ts) a few
 // hundred times with fixed seeds and check the balance numbers.
-// Run: node scripts/olympus-sim.mjs
+// Run: node scripts/olympus-sim.mjs --survival (omit the flag for the isolated powers)
 import { loadTs } from "./load-ts.mjs";
 const g = loadTs("src/components/games/olympus/olympus.ts");
 const { LEVELS } = loadTs("src/lib/games/olympus/levels.ts");
@@ -15,7 +15,8 @@ for (const [path, value] of Object.entries(JSON.parse(process.env.OLYMPUS_TUNING
 const COLS = 16;
 const ROWS = 18;
 const DT = 1 / 60;
-const GAMES = Number(process.env.GAMES ?? 200);
+const survival = process.argv.includes("--survival");
+const GAMES = Number(process.env.GAMES ?? (survival ? 5 : 200));
 const TASKBAR = 36;
 const EYE = g.EYE ?? { x: 0.33, y: 0.265 };
 
@@ -203,28 +204,29 @@ function stats(screen, bot, level = 1) {
 const SCREENS = { desktop: { w: 1280, h: 684 }, phone: { w: 412, h: 780, phone: true } };
 const BOTS = { idle: idleBot, dodger: dodgerBot };
 
-const results = {};
-for (const [screenName, screen] of Object.entries(SCREENS)) {
-  for (const [botName, bot] of Object.entries(BOTS)) {
-    const r = stats(screen, bot);
-    results[`${screenName}.${botName}`] = r;
-    console.log(
-      `${screenName.padEnd(8)}${botName.padEnd(7)} wins ${(r.win * 100).toFixed(0).padStart(3)}%` +
-        ` | wakes ${r.wake.toFixed(1)}s | boss ${r.boss.toFixed(1)}s | 2+ lives at boss ${(r.twoLives * 100).toFixed(0)}%` +
-        ` | window lasts ${r.windowTime.toFixed(1)}s | last-5% ${r.tail.toFixed(1)}s`
-    );
-  }
-}
-
-// Diagnostic comparisons, not a difficulty ladder or proof of human fairness.
-console.log("\nDistinct powers (revised patterns and health; same lives and movement):");
-for (const { id, name } of LEVELS) {
+if (survival) {
+  const { runTrials } = await import("./olympus-survival-trials.mjs");
+  await runTrials(g, aimPoint, dodgerBot, GAMES);
+} else {
   for (const [screenName, screen] of Object.entries(SCREENS)) {
-    const r = stats(screen, dodgerBot, id);
-    const idle = stats(screen, idleBot, id);
-    console.log(`Level ${id} ${name} / ${screenName}: dodger ${(r.win * 100).toFixed(0)}%, idle ${(idle.win * 100).toFixed(0)}% wins, ${r.boss.toFixed(1)}s boss`);
+    for (const [botName, bot] of Object.entries(BOTS)) {
+      const r = stats(screen, bot);
+      console.log(
+        `${screenName.padEnd(8)}${botName.padEnd(7)} wins ${(r.win * 100).toFixed(0).padStart(3)}%` +
+          ` | wakes ${r.wake.toFixed(1)}s | boss ${r.boss.toFixed(1)}s | 2+ lives at boss ${(r.twoLives * 100).toFixed(0)}%` +
+          ` | window lasts ${r.windowTime.toFixed(1)}s | last-5% ${r.tail.toFixed(1)}s`
+      );
+    }
   }
-}
-console.log("Legacy bots do not understand the new telegraphs; human phone/keyboard playtests are still needed.");
 
-console.log(`No shots: statue wakes at ${play(1, SCREENS.desktop, ghostBot).wake.toFixed(1)}s`);
+  console.log("\nDistinct powers (revised patterns and health; same lives and movement):");
+  for (const { id, name } of LEVELS) {
+    for (const [screenName, screen] of Object.entries(SCREENS)) {
+      const r = stats(screen, dodgerBot, id);
+      const idle = stats(screen, idleBot, id);
+      console.log(`Level ${id} ${name} / ${screenName}: dodger ${(r.win * 100).toFixed(0)}%, idle ${(idle.win * 100).toFixed(0)}% wins, ${r.boss.toFixed(1)}s boss`);
+    }
+  }
+  console.log("Legacy bots do not understand the new telegraphs; human phone/keyboard playtests are still needed.");
+  console.log(`No shots: statue wakes at ${play(1, SCREENS.desktop, ghostBot).wake.toFixed(1)}s`);
+}

@@ -294,8 +294,6 @@ async function isolation(browser) {
     if (route === "/games") await page.getByRole("button", { name: "Open olympus.exe" }).click();
     if (route === "/games" || route === "/games/olympus") {
       await page.getByRole("button", { name: "Play", exact: true }).click();
-      await page.getByRole("button", { name: "Play as guest" }).click();
-      await page.getByRole("button", { name: "Skip tutorial" }).click();
       await page.locator("canvas").first().waitFor();
     }
     if (route === "/games/2048") await page.waitForSelector("[data-value]");

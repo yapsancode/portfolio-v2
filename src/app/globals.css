@@ -458,7 +458,7 @@ body {
 /* Olympus (desktop asteroids + the statue boss)                       */
 /* ------------------------------------------------------------------ */
 
-/* Title screen: an old DOS game running inside the olympus.exe window. */
+/* Shared full-window panels for pilot selection and leaderboards. */
 .olympus-title {
   display: flex;
   height: 100%;
@@ -474,23 +474,6 @@ body {
   font-size: 18px;
   line-height: 1.1;
   text-align: center;
-}
-
-.olympus-title-dim {
-  color: #808080;
-  font-size: 15px;
-}
-
-.olympus-guide-link {
-  min-height: 44px;
-  padding: 8px 16px;
-  color: #ffd800;
-  background: none;
-  border: none;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-  flex-shrink: 0;
 }
 
 .olympus-guide-heading { color: #ffd800; font-size: 30px; line-height: 1; flex-shrink: 0; }
@@ -520,7 +503,9 @@ body {
 .olympus-install .olympus-install-heading h2 { color: #ffd800; font-size: 20px; line-height: 1.1; margin: 0 0 4px; letter-spacing: 0; text-shadow: none; }
 .olympus-install p { color: #c0c0c0; font-size: 16px; line-height: 1.2; }
 .olympus-install .olympus-fullscreen-help { width: 100%; }
-.olympus-install .olympus-fullscreen-help summary { padding: 8px 0 0; font-size: 16px; }
+.olympus-install .olympus-fullscreen-help summary { padding: 4px; font-size: 16px; }
+.olympus-install:has(details:not([open])) { border: none; background: transparent; padding: 0; }
+.olympus-install details[open] .olympus-install-heading { margin-block: 12px; }
 
 @media (max-height: 500px) and (orientation: landscape) {
   .olympus-install { padding: 8px 12px; }
@@ -535,13 +520,6 @@ body {
 .olympus-fullscreen-help ol { list-style: decimal; padding-left: 22px; margin: 8px 0; }
 .olympus-fullscreen-help li { margin: 6px 0; }
 .olympus-fullscreen-help a { color: #ffd800; text-decoration: underline; }
-
-.olympus-shortcut {
-  color: #c0c0c0;
-  font-size: 15px;
-  text-decoration: underline;
-  padding: 8px;
-}
 
 .olympus-rotate {
   position: fixed;
@@ -576,71 +554,6 @@ body {
     justify-content: safe center;
     gap: 4px;
   }
-
-  .olympus-logo {
-    font-size: 44px;
-  }
-}
-
-/* Marble letters with a hard red shadow, like a 1990s game logo. */
-.olympus-logo {
-  color: #fff;
-  font-size: 68px;
-  font-weight: normal;
-  line-height: 0.9;
-  letter-spacing: 0.12em;
-  /* The spacing after the last letter would push the word off centre. */
-  margin-right: -0.12em;
-  text-shadow:
-    3px 3px 0 #c00000,
-    6px 6px 0 #600000;
-}
-
-.olympus-title-start {
-  margin: 6px 0;
-  padding: 2px 10px;
-  border: none;
-  background: none;
-  color: #ffd800;
-  font: inherit;
-  font-size: 24px;
-  text-transform: uppercase;
-  cursor: pointer;
-  animation: olympus-blink 1.1s steps(1) infinite;
-}
-
-.olympus-title-start:focus-visible {
-  outline: 1px dotted #fff;
-  outline-offset: 2px;
-}
-
-@keyframes olympus-blink {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-.olympus-title-keys {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 14px;
-  font-size: 16px;
-}
-
-.olympus-key {
-  display: inline-block;
-  min-width: 22px;
-  padding: 1px 5px;
-  background: var(--color-win-face);
-  color: #000;
-  font-family: var(--font-pixel);
-  font-size: 16px;
-  line-height: 18px;
-}
-
-.olympus-title-score {
-  color: #00e000;
 }
 
 .olympus-score-link {
@@ -658,8 +571,6 @@ body {
 .olympus-button:disabled { opacity: 0.55; cursor: wait; }
 .olympus-title.olympus-scores-screen { justify-content: flex-start; gap: 12px; }
 .olympus-scores-screen > .olympus-scores { flex: 1; min-height: 0; }
-/* Stacked layout: the landscape `.olympus-title .olympus-button { flex: 1 }` row rule would grow it over the table. */
-.olympus-title.olympus-scores-screen > .olympus-button { flex: none; }
 .olympus-scores {
   display: flex;
   flex-direction: column;
@@ -738,20 +649,13 @@ body {
   .olympus-share-actions { gap: 8px; }
   .olympus-transmission-bar { font-size: 13px; padding-inline: 10px; }
 }
-.olympus-name-prompt { gap: 16px; }
+.olympus-name-prompt { gap: 16px; background: linear-gradient(160deg, #1c2540, #10162b 55%, #0b1121); color: #d2def3; }
+.olympus-title.olympus-name-prompt > .olympus-button { flex: none; width: min(100%, 320px); }
 .olympus-name-prompt > p { max-width: 380px; }
 .olympus-name-form { display: flex; flex-direction: column; gap: 12px; width: min(100%, 380px); }
 .olympus-name-form input { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid #ffd800; background: #141412; color: #fff; font: inherit; font-size: 24px; text-align: center; }
 .olympus-name-form input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.olympus-name-form .olympus-actions { width: 100%; }
-.olympus-player-name { color: #ffd800; font-size: 32px; overflow-wrap: anywhere; }
 .olympus-mission-brief { max-width: 560px; line-height: 1.3; color: #f1df9a; }
-.olympus-marble-bank { flex-shrink: 0; width: min(100%, 560px); padding: 16px; border: 1px solid #665d38; background: #13130e; color: #eee7c9; text-align: left; }
-.olympus-marble-bank p + p { margin-top: 8px; }
-.olympus-bank-total { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: #ffd800; font-size: 24px; }
-.olympus-refit-options { display: grid; gap: 12px; margin-top: 14px; }
-.olympus-refit-options .olympus-button { width: 100%; text-align: left; font-size: 20px; letter-spacing: 0; }
-.olympus-refit-options small { display: block; font-size: 16px; margin-top: 4px; }
 
 /* Selection/callouts must never interrupt a held game control.
    Text boxes (player name, share copy box) stay selectable and pasteable. */
@@ -782,9 +686,10 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
 
 /* Canvas and joystick block gestures; menus must still scroll on short phones. */
 .olympus-paused,
-.olympus-title,
-.bsod { touch-action: pan-y; overscroll-behavior: contain; }
+.olympus-title { touch-action: pan-y; overscroll-behavior: contain; }
 .olympus-touch-playing .desktop-taskbar { display: none; }
+/* The daily challenge uses default icon slots without overwriting the saved layout. */
+.olympus-daily-icons [data-icon-id] { translate: none !important; }
 
 /* Touch play uses the whole viewport; desktop keeps its taskbar. */
 .olympus-canvas {
@@ -814,7 +719,7 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   }
 }
 
-/* HUD, level name and Pause, stacked in the top-right corner. */
+/* HUD, guardian and Pause, stacked in the top-right corner. */
 .olympus-corner {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
@@ -886,8 +791,16 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   pointer-events: none;
 }
 
-.olympus-reset { max-width: 520px; padding: 12px; border: 1px solid #665d38; }
-.olympus-reset p { margin-bottom: 12px; }
+.olympus-run-status {
+  display: flex;
+  gap: 4px;
+  font: 16px/1 var(--font-pixel);
+  color: #8dedcf;
+}
+.olympus-run-status:empty { display: none; }
+.olympus-run-status span { padding: 3px 6px; background: #080808; }
+.olympus-run-status span:first-child { color: #ffdf64; }
+.olympus-run-status span.olympus-target-beaten { background: #14372f; color: #98ffcf; }
 .olympus-button:disabled { opacity: .55; cursor: wait; }
 
 .olympus-meter > span {
@@ -1018,7 +931,7 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   pointer-events: auto;
 }
 
-/* Short touch screens (phones in landscape): a one-row HUD, level name beside Pause. */
+/* Short touch screens (phones in landscape): a one-row HUD, guardian beside Pause. */
 @media (pointer: coarse) and (max-height: 500px) {
   .olympus-corner { gap: 4px; }
   .olympus-corner-row { flex-direction: row; align-items: center; }
@@ -1061,18 +974,16 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
 }
 
 .olympus-menu-hint { font-size: 16px; }
+.olympus-pause-totals { color: #8dedcf; margin-block: 8px; font-size: 18px; }
+.olympus-pause-menu { margin: auto; }
+.olympus-pause-menu .olympus-actions button { font-size: 19px; letter-spacing: .05em; }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  .olympus-title .olympus-actions,
-  .bsod .olympus-actions {
-    flex-direction: row;
-    width: min(100%, 560px);
-  }
-  .olympus-title .olympus-button,
-  .bsod .olympus-button { flex: 1; }
-  .olympus-title-keys { flex-shrink: 0; }
-  .olympus-pause-menu { padding: 12px 20px; }
-  .bsod .bsod-inner { gap: 12px; }
+  .olympus-pause-menu { padding: 12px 20px; width: min(100%, 600px); }
+  .olympus-pause-menu h2 { margin-block: 4px; font-size: 32px; }
+  .olympus-pause-menu .olympus-actions { flex-direction: row; width: 100%; justify-content: center; }
+  .olympus-pause-menu .olympus-actions button { padding: 6px 10px; min-height: 44px; font-size: 17px; }
+  .olympus-pause-menu .olympus-install { margin-inline: auto; }
 }
 
 /* On-screen controls for touch screens. */
@@ -1172,67 +1083,6 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   font-size: 18px;
   line-height: 1;
   opacity: 0.7;
-}
-
-/* Game over: the blue screen. */
-.bsod {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  overflow: auto;
-  background: #0000aa;
-  color: #fff;
-  font-family: var(--font-pixel);
-  font-size: clamp(18px, 2.4vw, 26px);
-  line-height: 1.25;
-  outline: none;
-}
-
-/* Winning: the black "safe to turn off" screen instead of the blue one. */
-.bsod-win {
-  background: #000;
-  color: #ff9d2e;
-}
-
-.bsod-win-title {
-  font-size: clamp(26px, 4vw, 40px);
-  line-height: 1.1;
-}
-
-.bsod-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 1em;
-  max-width: 760px;
-  margin: auto;
-}
-
-.bsod-title {
-  text-align: center;
-}
-
-.bsod-title span {
-  padding: 0 0.4em;
-  background: #aaaaaa;
-  color: #0000aa;
-}
-
-.bsod-option {
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.bsod-option:focus-visible {
-  outline: 1px dotted #fff;
-  outline-offset: 2px;
 }
 
 /* After the game, the statue fades back onto the wallpaper. */
@@ -1683,8 +1533,7 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   .statue-return {
     animation: none;
   }
-  .terminal-cursor,
-  .olympus-title-start {
+  .terminal-cursor {
     animation: none;
   }
   .player-marquee {
@@ -1708,8 +1557,7 @@ html:has(.olympus-playing) body { overscroll-behavior: none; }
   .taskbar { bottom: env(safe-area-inset-bottom); }
   .olympus-title,
   .olympus-paused,
-  .olympus-rotate,
-  .bsod {
+  .olympus-rotate {
     padding-left: max(16px, env(safe-area-inset-left));
     padding-right: max(16px, env(safe-area-inset-right));
   }

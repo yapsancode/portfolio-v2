@@ -2,7 +2,8 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { levelInfo } from "./levels";
-import { shareDate, type SharedScore } from "./sharing";
+import { elapsedTime } from "./arcade";
+import { challengePath, shareDate, type SharedScore } from "./sharing";
 
 export async function scoreImage(score: SharedScore) {
   const [regular, bold] = await Promise.all([
@@ -10,6 +11,10 @@ export async function scoreImage(score: SharedScore) {
     readFile(join(process.cwd(), "assets/fonts/Inter-Bold.ttf")),
   ]);
   const medal = score.rank ? ["#ffd966", "#d9e5f5", "#e6aa7d"][score.rank - 1] : "#ffd966";
+  const points = score.score.toLocaleString("en");
+  const challenge = challengePath(score);
+  const mode = !score.mode ? "MARBLE HAUL"
+    : score.mode === "daily" && score.day ? `DAILY / ${shareDate(score.day).toUpperCase()} UTC` : "ENDLESS";
   return new ImageResponse(
     <div style={{ width: "100%", height: "100%", display: "flex", background: "#070d18", color: "#f5f0de", fontFamily: "Inter", padding: 26 }}>
       <svg width="1200" height="630" viewBox="0 0 1200 630" style={{ position: "absolute", top: 0, left: 0 }}>
@@ -23,14 +28,14 @@ export async function scoreImage(score: SharedScore) {
             <svg width="40" height="40" viewBox="0 0 40 40"><path d="M16 0h8v8h8v8h8v16H24v8h-8v-8H0V16h8V8h8z" fill="#ffd966" /><path d="M16 12h8v16h-8z" fill="#070d18" /></svg>
             <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: 6 }}>OLYMPUS</span>
           </div>
-          <span style={{ fontSize: 16, letterSpacing: 3, color: "#91adbc" }}>ARCADE / MARBLE HAUL</span>
+          <span style={{ fontSize: 16, letterSpacing: 3, color: "#91adbc" }}>ARCADE / {mode}</span>
         </div>
         <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: 20, letterSpacing: 5, color: "#73dfc7", marginBottom: 12 }}>CHALLENGE ISSUED</span>
+            <span style={{ fontSize: 20, letterSpacing: 5, color: "#73dfc7", marginBottom: 12 }}>{challenge ? "CHALLENGE ISSUED" : "FLIGHT ARCHIVE"}</span>
             <span style={{ fontSize: 36, fontWeight: 700 }}>{score.name}</span>
-            <span style={{ fontSize: 116, lineHeight: 1.15, fontWeight: 700, letterSpacing: -5, color: "#ffd966" }}>{score.score.toLocaleString("en")}</span>
-            <span style={{ fontSize: 17, letterSpacing: 6, color: "#91adbc" }}>MARBLE COLLECTED</span>
+            <span style={{ fontSize: Math.min(116, Math.floor(1_070 / points.length)), lineHeight: 1.15, fontWeight: 700, letterSpacing: -2, color: "#ffd966" }}>{points}</span>
+            <span style={{ fontSize: 17, letterSpacing: 6, color: "#91adbc" }}>{score.mode ? "POINTS" : "MARBLE COLLECTED"}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 230, color: medal }}>
             {score.rank ? <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -43,24 +48,28 @@ export async function scoreImage(score: SharedScore) {
               <span style={{ display: "flex", position: "absolute", top: 64, left: 0, width: 160, justifyContent: "center", fontSize: 48, fontWeight: 700 }}>#{score.rank}</span>
               </div>
               <span style={{ fontSize: 18, letterSpacing: 3, marginTop: 22 }}>{["GOLD", "SILVER", "BRONZE"][score.rank - 1]} MEDAL</span>
-              <span style={{ fontSize: 14, color: "#91adbc", marginTop: 10 }}>Rank snapshot</span>
+              <span style={{ fontSize: 14, color: "#91adbc", marginTop: 10 }}>{score.mode === "daily" ? "Daily rank" : score.mode ? "All-time rank" : "Rank snapshot"}</span>
               <span style={{ fontSize: 14, color: "#91adbc", marginTop: 6 }}>{shareDate(score.sharedAt)} UTC</span>
             </div> : <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <svg width="170" height="180" viewBox="0 0 170 180">
                 <path d="M75 0h20v30h15v35h15v25h20v50h-30v-20H55v20H25V90h20V65h15V30h15z" fill="#e6e4d8" />
                 <path d="M75 45h20v50H75z" fill="#73dfc7" /><path d="M65 135h40v25H95v20H75v-20H65z" fill="#ffd966" />
               </svg>
-              <span style={{ fontSize: 16, letterSpacing: 3, marginTop: 22 }}>YOUR MOVE.</span>
+              <span style={{ fontSize: 16, letterSpacing: 3, marginTop: 22 }}>{challenge ? "YOUR MOVE." : "OLYMPUS.EXE"}</span>
             </div>}
           </div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #384238", paddingTop: 18, alignItems: "center" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-            <span style={{ fontSize: 18, color: "#73dfc7", fontWeight: 700 }}>LEVEL {String(score.level).padStart(2, "0")} / {score.outcome === "won" ? "CLEARED" : "REACHED"}</span>
-            <span style={{ fontSize: 16, color: "#91adbc" }}>{levelInfo(score.level).name}</span>
+            <span style={{ fontSize: 18, color: "#73dfc7", fontWeight: 700 }}>
+              {score.mode ? `SURVIVED ${elapsedTime(score.durationMs)}` : `LEVEL ${String(score.level).padStart(2, "0")} / ${score.outcome === "won" ? "CLEARED" : "REACHED"}`}
+            </span>
+            <span style={{ fontSize: 16, color: "#91adbc" }}>{score.mode
+              ? `${score.statues.toLocaleString("en")} ${score.statues === 1 ? "statue" : "statues"} defeated`
+              : levelInfo(score.level).name}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 7 }}>
-            <span style={{ fontSize: 23, fontWeight: 700 }}>Think you can beat it?</span>
+            <span style={{ fontSize: 23, fontWeight: 700 }}>{challenge ? "Think you can beat it?" : "Play Olympus"}</span>
             <span style={{ fontSize: 17, color: "#ffd966" }}>isyraf-afifi.com/games/olympus</span>
           </div>
         </div>

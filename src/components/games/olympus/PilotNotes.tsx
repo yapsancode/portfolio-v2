@@ -1,11 +1,14 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { site } from "@/config/site";
+import type { Flight } from "@/lib/games/olympus/arcade";
 import styles from "./PilotNotes.module.css";
 
 const guide = site.olympus.guide;
 
-export default function PilotNotes({ onBack, onPlay }: { onBack: () => void; onPlay: () => void }) {
+export default function PilotNotes({ onBack, onPlay, onLearn, season }: {
+  onBack: () => void; onPlay: () => void; onLearn: () => void; season: Flight["season"];
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
@@ -35,10 +38,18 @@ export default function PilotNotes({ onBack, onPlay }: { onBack: () => void; onP
               </li>
             ))}
           </ol>
+          <div className={styles.memo}>
+            <p><strong>Flight log.</strong> You get three lives in Endless. Chain five hits for double points and twelve for triple.
+              When you’re done, pause and choose End flight &amp; save to keep your haul.</p>
+            <p><strong>{season.name} season · {season.months}.</strong> Watch for a rare guardian after your first win.
+              {" "}{season.hint} Defeat it for bonus marble and a new ship skin.</p>
+            <p><strong>Leaderboard.</strong> Pick a pilot name from the Guest menu before you fly. Guests can share a challenge link, too.</p>
+          </div>
         </div>
       </div>
       <footer className={styles.footer}>
         <button type="button" className="bevel-out" onClick={onBack}>{guide.back}</button>
+        <button type="button" className="bevel-out" onClick={onLearn}>Flight School</button>
         <button type="button" className={`bevel-out ${styles.play}`} onClick={onPlay}>{guide.play}</button>
       </footer>
     </section>

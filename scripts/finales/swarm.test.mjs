@@ -43,14 +43,25 @@ test("the Last Stand starts once at 35% health, and its reveal swallows shots an
   assert.equal(w.statue.hp, hp - 1, "after the reveal the statue can be hurt again");
 });
 
-test("levels without a finale yet keep their normal cycle at low health", (t) => {
-  // Whichever levels are still without one, so this test never needs moving as finales ship.
-  const level = [2, 3, 4, 5, 6].find((l) => !finaleFor(l));
-  if (!level) { t.skip("every power has its finale"); return; }
-  const w = finaleWorld(level);
-  for (let i = 0; i < 120; i++) g.step(w, still, dt);
-  assert.equal(w.finale, null);
-  assert.notEqual(w.attack.state, "rest");
+test("at low health the original guardian keeps its stages and each other power starts its own finale", () => {
+  const { LEVELS } = loadTs("src/lib/games/olympus/levels.ts");
+  for (const { id } of LEVELS) {
+    const w = finaleWorld(id);
+    const events = [];
+    for (let i = 0; i < 120; i++) events.push(...g.step(w, still, dt));
+    const starts = events.filter(e => e.type === "lastStand");
+    if (id === 1) {
+      assert.equal(w.finale, null);
+      assert.equal(starts.length, 0);
+      assert.ok(events.some(e => e.type === "bossStage"));
+    } else if (finaleFor(id)) {
+      assert.ok(w.finale);
+      assert.deepEqual(starts.map(e => e.name), [finaleFor(id).name]);
+    } else {
+      assert.equal(w.finale, null);
+      assert.notEqual(w.attack.state, "rest");
+    }
+  }
 });
 
 test("Marble Fist: the punch follows the locked lane, and a miss keeps the damage done", () => {

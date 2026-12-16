@@ -9,11 +9,11 @@ export const metadata: Metadata = {
     title: "Olympus",
     statusBarStyle: "black-translucent",
   },
-  description: "Play Olympus, a retro arcade game on Isyraf's desktop. Rotate your phone to landscape to play.",
+  description: "How long can you survive on Isyraf's desktop? Shatter statues, pick upgrades and come back for a fresh daily challenge.",
   alternates: { canonical: "/games/olympus" },
   openGraph: {
     title: "Play Olympus",
-    description: "A retro arcade battle on Isyraf's desktop.",
+    description: "Destroy the desktop. Defy the gods. Play endless survival or today's challenge.",
     url: "/games/olympus",
   },
 };

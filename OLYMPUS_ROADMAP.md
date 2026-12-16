@@ -1,12 +1,16 @@
-# Olympus — Level Progression Roadmap
+# Olympus
 
-Updated: 16 November 2026.
+**16 December 2026** · [Endless survival](docs/olympus-survival.md) is the current design. The six powers return in a continuous flight with a new upgrade after each defeat. The campaign below is historical material. Keep its saved data, standings and existing share links available.
+
+## Archived level progression plan
+
+16 November 2026
 
 **Status: levels 1–6, resumable progress, the Earth-resource story, unique dialogue, and stronger attack patterns are implemented. The current revision adds the saved marble bank, ten-level refits, mission wording, and desktop movement without drift.** Based on `6b6b16c`. Levels 7–10 are documented concepts below, not implemented. Real-device and human balance playtests remain open.
 
 **Planned on 16 November 2026, not implemented:** a Last Stand finale for every power, seasons with a new statue every three months, 50 levels per season built from powers and twists, difficulty that rises with the level number, and the I-beam sword as a refit choice. These sections are marked “planned” below.
 
-This is the active plan. **Latest decision, 16 November 2026: difficulty rises with the level number again, and every level must still have its own identity.** The implemented levels 1–6 do not scale yet; see “Difficulty curve”. The previous clarification prioritized creative, distinctive, memorable encounters over difficulty progression. It supersedes both the earlier harder-replay targets and the later requirement for equal difficulty, as well as the pre-launch merge restrictions. The original plan and historical simulation results are preserved in [the 14 November archive](docs/archive/OLYMPUS_ROADMAP_2026-11-14.md). Historical numbers are not acceptance targets for the new levels.
+At the time, the intention was to increase difficulty with level number while retaining the identity of each power. [The 14 November archive](docs/archive/OLYMPUS_ROADMAP_2026-11-14.md) has the earlier design and simulation results.
 
 ## Decisions from the user
 

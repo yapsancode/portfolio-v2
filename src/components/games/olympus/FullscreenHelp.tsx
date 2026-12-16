@@ -16,7 +16,9 @@ export default function FullscreenHelp({ duringGame = false }: { duringGame?: bo
 
   if (!platform) return null;
   return (
-    <aside className="olympus-install" aria-label="Get the full Olympus experience">
+    <aside className="olympus-install" aria-label="Add Olympus to your Home Screen">
+      <details className="olympus-fullscreen-help">
+      <summary>How to add to Home Screen</summary>
       <div className="olympus-install-heading">
         <Image src="/olympus-icon-192.png" width={48} height={48} alt="Olympus app icon" unoptimized />
         <div>
@@ -24,8 +26,6 @@ export default function FullscreenHelp({ duringGame = false }: { duringGame?: bo
           <p>Add Olympus to your Home Screen for full-screen play without browser bars.</p>
         </div>
       </div>
-      <details className="olympus-fullscreen-help">
-      <summary>How to add to Home Screen</summary>
       {duringGame ? (
         <p>After this run, open the /games/olympus shortcut{platform === "ios" ? " in Safari" : " in your browser"}.</p>
       ) : (

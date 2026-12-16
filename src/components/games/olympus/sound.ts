@@ -24,9 +24,28 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let volume = 1;
+const MUTE_KEY = "isyraf98:olympus-muted";
+let muted: boolean | undefined;
+
+export function isSoundMuted() {
+  if (muted === undefined) {
+    try { muted = localStorage.getItem(MUTE_KEY) === "1"; }
+    catch { muted = false; }
+  }
+  return muted;
+}
+
+export function toggleSound() {
+  muted = !isSoundMuted();
+  try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch { /* Session only. */ }
+  setSoundVolume(volume);
+  if (muted) closeSound();
+  return muted;
+}
 
 /** Browsers only allow sound after a click or key press: call this from one. */
 export function unlockSound() {
+  if (isSoundMuted()) return;
   try {
     if (!ctx) {
       ctx = new AudioContext();
@@ -49,10 +68,19 @@ export function suspendSound() {
   if (ctx?.state === "running") void ctx.suspend().catch(() => {});
 }
 
+/** Discard the previous flight's queued effects before opening a new audio clock. */
+export function closeSound() {
+  const previous = ctx;
+  ctx = null;
+  master = null;
+  noiseBuffer = null;
+  if (previous && previous.state !== "closed") void previous.close().catch(() => {});
+}
+
 /** 0 → 1. Follows the Music player's volume slider. */
 export function setSoundVolume(value: number) {
   volume = value;
-  if (master) master.gain.value = 0.5 * value;
+  if (master) master.gain.value = isSoundMuted() ? 0 : 0.5 * value;
 }
 
 function tone(type: OscillatorType, from: number, to: number, seconds: number, gain: number, delay = 0) {
@@ -129,7 +157,7 @@ const SOUNDS: Record<SoundName, () => void> = {
 };
 
 export function playSound(name: SoundName) {
-  if (!ctx || volume <= 0) return;
+  if (!ctx || volume <= 0 || isSoundMuted()) return;
   try {
     SOUNDS[name]();
   } catch {

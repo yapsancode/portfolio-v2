@@ -1,30 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { CSSProperties } from "react";
 import { site, windowDefaults } from "@/config/site";
 import type { DesktopIconId, WindowId } from "@/config/site";
 import { TASKBAR_HEIGHT } from "@/components/desktop/Taskbar";
 import { drawLaunch, drawWorld, type StatueArt } from "./draw";
 import { prepareStatueArt } from "./statue-art";
 import { useMusic } from "@/components/desktop/music";
-import { loadBest, saveBest } from "./GameContext";
-import { playSound, setSoundVolume, suspendSound, unlockSound } from "./sound";
+import { isSoundMuted, playSound, setSoundVolume, suspendSound, toggleSound, unlockSound } from "./sound";
+import { elapsedTime, type Flight } from "@/lib/games/olympus/arcade";
+import { loadProfile, recordRun, skinFor, type RunStats } from "@/lib/games/olympus/profile";
+import { EndScreen, UpgradeDraft, trapMenuFocus, type Destination, type Ending } from "./FlightPanels";
+import { catalogue } from "./survival";
 import { createDialogue, type DialogueEvent } from "./dialogue";
 import TouchJoystick from "./TouchJoystick";
 import FullscreenHelp from "./FullscreenHelp";
-import FlightSchoolIntro from "./FlightSchoolIntro";
 import PaperPlaneSvg from "./PaperPlaneSvg";
 import { isPhoneTouchDevice, type StickVector } from "./touch-controls";
 import { enterGameFullscreen } from "./fullscreen";
 import { LESSON_DONE, nextLessonStep } from "./flight-school";
-import { LAST_LEVEL, levelInfo, type Progress } from "@/lib/games/olympus/levels";
-import { missionInfo } from "@/lib/games/olympus/missions";
-import MarbleBank from "./MarbleBank";
-import StartOver from "./StartOver";
-import ScoreStatus from "./ScoreStatus";
-import { attemptBlocker, beginRankedAttempt, finishRankedAttempt, saveGuestAttempt, type RankedAttempt, type ScoreSubmission } from "@/lib/games/olympus/client";
+import { levelInfo, type Progress } from "@/lib/games/olympus/levels";
+import { attemptBlocker, beginSurvivalAttempt, finishSurvivalAttempt, type RankedAttempt } from "@/lib/games/olympus/client";
 import {
+  choosePerk,
   createStatue,
   createWorld,
   resize,
@@ -33,6 +32,8 @@ import {
   TUNING,
   type GameEvent,
   type Input,
+  type Perk,
+  type PerkId,
   type Phase,
   type Rect,
   type TargetRect,
@@ -43,7 +44,6 @@ const copy = site.olympus;
 const COLS = 16;
 const ROWS = 18;
 const DT = 1 / 60;
-const LAUNCH_SECONDS = 3;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** Game time skipped on a kill, so it lands with a small "thud". */
 const KILL_PAUSE_MS = 45;
@@ -56,13 +56,33 @@ export type OlympusGameProps = {
   onIconDestroyed: (id: DesktopIconId) => void;
   onWindowCrashed: (id: WindowId) => void;
   onStatueAwake: () => void;
-  /** Checkpoint selected by the returning player. Each attempt starts fresh. */
+  onRestore: () => void;
   progress: Progress;
-  onEnd: (replay: boolean, progress?: Progress) => void;
+  flight: Flight;
+  onEnd: (destination: Destination) => void;
 };
 
-type Hud = { score: number; lives: number; anger: number; statue: number; phase: Phase };
-type Ending = { kind: "won" | "lost"; score: number; best: number; newBest: boolean; submission: ScoreSubmission | null; checkpoint: Progress | null; notice: string };
+type Hud = {
+  score: number; lives: number; anger: number; statue: number; phase: Phase;
+  seconds: number; marble: number; defeated: number; power: number; shields: number;
+  combo: number; multiplier: number; eclipse: boolean;
+};
+type FlightControls = {
+  pause: (value: boolean) => void;
+  finish: () => void;
+  choose: (id: PerkId) => void;
+  retry: () => void;
+};
+
+function readHud(world: World): Hud {
+  const run = world.survival!;
+  return {
+    score: world.score, lives: world.lives, anger: Math.round(world.anger),
+    statue: world.statue.hp / world.statue.maxHp, phase: world.phase,
+    seconds: Math.floor(world.time), marble: run.marble, defeated: run.defeated, power: world.level,
+    shields: run.shields, combo: run.combo, multiplier: run.multiplier, eclipse: run.eclipse,
+  };
+}
 type Crash = { key: number; name: string; x: number; y: number };
 type Control = "left" | "right" | "thrust" | "fire";
 
@@ -150,7 +170,9 @@ function tileCover(art: StatueArt): number[] {
         solid.push(row > 2 && Math.abs((col + 0.5) / COLS - 0.5) < 0.12 + row / ROWS / 3 ? 1 : 0);
     return solid;
   }
-  ctx.drawImage(art.image, art.sx, art.sy, art.sw, art.sh, 0, 0, canvas.width, canvas.height);
+  // Match the canvas body's fade so invisible bottom cells cannot absorb shots.
+  if (art.faded) ctx.drawImage(art.faded, 0, 0, canvas.width, canvas.height);
+  else ctx.drawImage(art.image, art.sx, art.sy, art.sw, art.sh, 0, 0, canvas.width, canvas.height);
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
@@ -200,93 +222,6 @@ function ErrorGlyph() {
       <rect x="1" y="4" width="14" height="8" fill="#c00000" />
       <path d="M5 4h2v1h1v1h0V5h1V4h2v2h-1v1h-1v2h1v1h1v2H9v-1H8v-1H7v1H6v1H4v-2h1V9h1V7H5V6H4V4z" fill="#fff" />
     </svg>
-  );
-}
-
-/**
- * The end of a game, full screen. Losing is the blue screen; winning is the
- * black "safe to turn off" screen. Enter plays again, Escape leaves.
- */
-function EndScreen({
-  ending,
-  level,
-  onReplay,
-  onStartOver,
-  onExit,
-}: {
-  ending: Ending;
-  level: number;
-  onReplay: (progress: Progress) => void;
-  onStartOver: (progress: Progress) => void;
-  onExit: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [checkpoint, setCheckpoint] = useState(ending.checkpoint);
-  const actions = useRef({ onReplay, onExit, checkpoint });
-  const won = ending.kind === "won";
-
-  useEffect(() => {
-    actions.current = { onReplay, onExit, checkpoint };
-  });
-
-  useEffect(() => {
-    ref.current?.focus();
-    const shownAt = performance.now();
-    const onKeyDown = (e: KeyboardEvent) => {
-      // Ignore keys still held from playing.
-      if (e.repeat || performance.now() - shownAt < 600) return;
-      if (e.key !== "Enter" && e.key !== "Escape") return;
-      if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return;
-      e.preventDefault();
-      if (e.key === "Enter") {
-        if (actions.current.checkpoint) actions.current.onReplay(actions.current.checkpoint);
-      } else actions.current.onExit();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={won ? "bsod bsod-win" : "bsod"}
-      role="alertdialog"
-      aria-modal="true"
-      onKeyDown={trapMenuFocus}
-      aria-label={won ? "You won" : "Game over"}
-      tabIndex={-1}
-    >
-      <div className="bsod-inner">
-        {won ? (
-          <p className="bsod-win-title">{copy.win.title}</p>
-        ) : (
-          <p className="bsod-title">
-            <span>Olympus</span>
-          </p>
-        )}
-        {(won ? copy.win.lines : copy.bsod).map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-        <p className="olympus-mission-brief">{won ? missionInfo(level).victory : missionInfo(level).retry}</p>
-        <p>
-          Marble collected: {ending.score.toLocaleString("en")} &nbsp;{" "}
-          {ending.newBest ? "New best haul!" : `Best haul: ${ending.best.toLocaleString("en")}`}
-          <> &nbsp; Level {level}</>
-        </p>
-        <div className="olympus-actions">
-          <button type="button" className="olympus-button olympus-button-primary" disabled={!checkpoint} onClick={() => checkpoint && onReplay(checkpoint)}>
-            {!checkpoint ? "Save to continue" : won ? (level === LAST_LEVEL ? `Replay level ${level}` : "Next level") : `Retry level ${level}`}
-          </button>
-          <button type="button" className="olympus-button" onClick={onExit}>Exit to desktop</button>
-        </div>
-        {won && <p className="olympus-menu-hint">{level === LAST_LEVEL ? "All available levels complete! More powers are planned." : `Level ${level} complete · Next: ${levelInfo(level + 1).name}`}</p>}
-        {won && level < LAST_LEVEL && <p className="olympus-mission-brief">Next mission: {missionInfo(level + 1).briefing}</p>}
-        {ending.notice && <p role="status" className="olympus-menu-hint">{ending.notice}</p>}
-        {won && level === LAST_LEVEL && checkpoint && <StartOver progress={checkpoint} onReset={onStartOver} />}
-        {ending.submission && <ScoreStatus submission={ending.submission} onSaved={setCheckpoint} />}
-        {checkpoint && <MarbleBank progress={checkpoint} onChange={setCheckpoint} />}
-      </div>
-    </div>
   );
 }
 
@@ -342,32 +277,16 @@ function TouchPad({
 /* The game                                                            */
 /* ------------------------------------------------------------------ */
 
-function trapMenuFocus(e: ReactKeyboardEvent<HTMLDivElement>) {
-  if (e.key !== "Tab") return;
-  const controls = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled), summary, a[href], [tabindex="0"]'));
-  const first = controls[0];
-  const last = controls[controls.length - 1];
-  if (!first || !last) return;
-  if (e.shiftKey && (document.activeElement === first || document.activeElement === e.currentTarget)) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && document.activeElement === last) {
-    e.preventDefault();
-    first.focus();
-  }
-}
-
 export default function OlympusGame(props: OlympusGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef(props);
   const inputRef = useRef<Input>({ ...NO_INPUT });
   const pausedRef = useRef(false);
-  const resumedAtRef = useRef(0);
+  const controls = useRef<FlightControls | null>(null);
   const [rotateRequired, setRotateRequired] = useState(() => needsLandscape(props.touchDevice));
   const rotateRequiredRef = useRef(rotateRequired);
   const endedRef = useRef(false);
   const rankedAttemptRef = useRef<Promise<RankedAttempt> | null>(null);
-  const retryStartRef = useRef<(() => void) | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const touchDevice = props.touchDevice;
   // Touch devices start with on-screen controls; a touch tap shows them mid-fight.
@@ -375,15 +294,24 @@ export default function OlympusGame(props: OlympusGameProps) {
   const [touch, setTouch] = useState(touchDevice);
   const touchRef = useRef(touch);
 
-  const [hud, setHud] = useState<Hud>({ score: 0, lives: TUNING.lives, anger: 0, statue: 1, phase: "play" });
+  const [hud, setHud] = useState<Hud>({
+    score: 0, lives: TUNING.lives, anger: 0, statue: 1, phase: "play", seconds: 0, marble: 0,
+    defeated: 0, power: 1, shields: 0, combo: 0, multiplier: 1, eclipse: false,
+  });
+  const [draft, setDraft] = useState<{ starter: boolean; choices: Perk[] } | null>(null);
+  const [upgrades, setUpgrades] = useState<string[]>([]);
+  const [muted, setMuted] = useState(isSoundMuted);
   const [paused, setPaused] = useState(false);
   const [preparing, setPreparing] = useState(true);
-  const [countdown, setCountdown] = useState(LAUNCH_SECONDS);
+  const [countdown, setCountdown] = useState(props.flight.tutorial ? 3 : 2);
   const [ending, setEnding] = useState<Ending | null>(null);
-  const [restartProgress, setRestartProgress] = useState<Progress | null>(null);
+  const [personalTarget] = useState(() => {
+    const profile = loadProfile(props.progress);
+    return props.flight.day ? profile.dailies[props.flight.day]?.best ?? 0 : profile.best;
+  });
   const [crashes, setCrashes] = useState<Crash[]>([]);
   const [speech, setSpeech] = useState<{ text: string; x: number; y: number } | null>(null);
-  const [lesson, setLesson] = useState(() => props.progress.resumeLevel === 1 ? 0 : LESSON_DONE);
+  const [lesson, setLesson] = useState(() => props.flight.tutorial ? 0 : LESSON_DONE);
   const lessonRef = useRef(lesson);
   const [announce, setAnnounce] = useState("");
   const { volume } = useMusic();
@@ -402,7 +330,11 @@ export default function OlympusGame(props: OlympusGameProps) {
     if (!canvas || !ctx) return;
     canvas.focus();
     const touchDevice = propsRef.current.touchDevice;
-    rankedAttemptRef.current ??= beginRankedAttempt(propsRef.current.progress.resumeLevel, propsRef.current.progress.epoch);
+    const { flight, progress } = propsRef.current;
+    const launchSeconds = flight.tutorial ? 3 : 2;
+    const skin = skinFor(loadProfile(progress));
+    const requestTicket = () => beginSurvivalAttempt(flight.mode, progress.epoch, flight.day, flight.season.key);
+    rankedAttemptRef.current ??= requestTicket();
 
     const reducedMotion = window.matchMedia(REDUCED_MOTION).matches;
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -422,7 +354,7 @@ export default function OlympusGame(props: OlympusGameProps) {
     let disposed = false;
     let shakeUntil = 0;
     let shakeSize = 0;
-    const dialogue = createDialogue(propsRef.current.progress.resumeLevel);
+    let dialogue = createDialogue(1);
     let speechShown: string | null = null;
     let freezeUntil = 0;
     const killPause = () => {
@@ -447,9 +379,9 @@ export default function OlympusGame(props: OlympusGameProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (world) {
         resize(world, w, h, statueBox(touchDevice));
-        if (launchTime < LAUNCH_SECONDS) {
+        if (launchTime < launchSeconds) {
           world.ship.x = w / 2;
-          world.ship.y = h / 2;
+          world.ship.y = h * TUNING.ship.launchY;
         }
         world.controls = readControls();
       }
@@ -476,7 +408,7 @@ export default function OlympusGame(props: OlympusGameProps) {
     const announceHint = () => {
       if (hintAnnounced) return;
       hintAnnounced = true;
-      const info = levelInfo(propsRef.current.progress.resumeLevel);
+      const info = levelInfo(world?.level ?? 1);
       setAnnounce(`${info.name}. ${info.hint}`);
     };
 
@@ -487,8 +419,27 @@ export default function OlympusGame(props: OlympusGameProps) {
       setLesson(next);
       if (next === LESSON_DONE) return;
       const tip = `${copy.flightSchool.title}. ${lessonTip(next, touchRef.current)}`;
-      // The wake-up just announced the level hint: read the tip after it, not instead of it.
+      // The wake-up just announced the guardian hint: read the tip after it, not instead of it.
       setAnnounce((said) => (type === "statueAwake" ? `${said} ${tip}` : tip));
+    };
+
+    const finish = (retired: boolean) => {
+      if (!world?.survival || endedRef.current) return;
+      const run = world.survival;
+      endedRef.current = true;
+      inputRef.current = { ...NO_INPUT };
+      const stats: RunStats = {
+        score: world.score, durationMs: Math.round(world.time * 1000), statues: run.defeated,
+        eclipses: run.eclipses, marble: run.marble, objects: run.destroyed, bestCombo: run.bestCombo,
+        daily: flight.day, season: flight.season,
+      };
+      const records = recordRun(progress, stats);
+      const submission = progress.epoch && stats.score > 0 && stats.durationMs >= 1000 && rankedAttemptRef.current
+        ? finishSurvivalAttempt(rankedAttemptRef.current, {
+            score: stats.score, durationMs: stats.durationMs, statues: stats.statues,
+          }) : null;
+      setEnding({ ...stats, ...records, retired, submission });
+      setAnnounce(`${retired ? "Flight complete" : "Game over"}. ${stats.score} points. ${records.earned} marble earned.`);
     };
 
     const handle = (events: GameEvent[]) => {
@@ -603,31 +554,21 @@ export default function OlympusGame(props: OlympusGameProps) {
               say("taunt");
             setAnnounce(e.livesLeft > 0 ? `Hit. ${e.livesLeft} ${e.livesLeft === 1 ? "life" : "lives"} left.` : "Hit. No lives left.");
             break;
-          case "won":
-          case "lost": {
-            if (!world) break;
-            endedRef.current = true;
-            const best = loadBest();
-            const newBest = world.score > best;
-            if (newBest) saveBest(world.score);
-            if (e.type === "won") {
-              playSound("win");
-            }
-            const submission = p.progress.epoch && world.score > 0 && rankedAttemptRef.current
-              ? finishRankedAttempt(rankedAttemptRef.current, {
-                  score: world.score, durationMs: Math.round(world.time * 1000), outcome: e.type,
-                })
-              : null;
-            const guest = p.progress.epoch ? null
-              : saveGuestAttempt(p.progress, { score: world.score, durationMs: Math.round(world.time * 1000), outcome: e.type });
-            const checkpoint = guest ? guest.progress : submission ? null : p.progress;
-            const notice = guest?.notice ?? "";
-            setEnding({ kind: e.type, score: world.score, best: Math.max(best, world.score), newBest, submission, checkpoint, notice });
-            setAnnounce(
-              `${e.type === "won" ? "You won" : "Game over"}. Marble collected: ${world.score.toLocaleString("en")}.`
-            );
+          case "shieldBurst":
+            playSound("iconBreak");
+            setAnnounce("Shield absorbed a hit.");
             break;
-          }
+          case "draft":
+            if (!world) break;
+            inputRef.current = { ...NO_INPUT };
+            setDraft(e);
+            setHud(readHud(world));
+            playSound("win");
+            setAnnounce(e.starter ? "First upgrade ready." : "Statue shattered. Choose an upgrade.");
+            break;
+          case "lost":
+            finish(false);
+            break;
         }
         // After the switch's own announcements, so the new tip is the one read out.
         learn(e.type);
@@ -635,6 +576,8 @@ export default function OlympusGame(props: OlympusGameProps) {
     };
 
     let last = performance.now();
+    let resumeUntil = 0;
+    let resumeBeat = 0;
     let lastBeat = -1;
     let acc = 0;
     let nextSync = 0;
@@ -643,12 +586,12 @@ export default function OlympusGame(props: OlympusGameProps) {
       // The end screen covers the canvas: one last frame, then stop drawing.
       if (!endedRef.current) raf = requestAnimationFrame(frame);
       if (!world) return;
-      const elapsed = Math.max(0, (now - Math.max(last, resumedAtRef.current)) / 1000);
+      const elapsed = Math.max(0, (now - last) / 1000);
       last = now;
-      if (launchTime < LAUNCH_SECONDS) {
+      if (launchTime < launchSeconds) {
         if (!pausedRef.current && !rotateRequiredRef.current) {
-          if (lastBeat !== -1) launchTime = Math.min(LAUNCH_SECONDS, launchTime + elapsed);
-          const beat = Math.ceil(LAUNCH_SECONDS - launchTime);
+          if (lastBeat !== -1) launchTime = Math.min(launchSeconds, launchTime + elapsed);
+          const beat = Math.ceil(launchSeconds - launchTime);
           if (beat !== lastBeat) {
             lastBeat = beat;
             setCountdown(beat);
@@ -657,27 +600,40 @@ export default function OlympusGame(props: OlympusGameProps) {
               ? `Fly! ${copy.flightSchool.title}. ${lessonTip(0, touchRef.current)}` : "Fly!");
           }
         }
-        drawLaunch(ctx, world, launchTime / LAUNCH_SECONDS, reducedMotion);
+        drawLaunch(ctx, world, launchTime / launchSeconds, reducedMotion, skin);
         return;
       }
-      if (!pausedRef.current && !rotateRequiredRef.current && !endedRef.current) {
-        if (now >= nextSync) {
-          nextSync = now + 250;
-          setTargets(world, readTargets(propsRef.current.windows));
-          world.controls = readControls();
+      if (pausedRef.current || rotateRequiredRef.current || world.survival?.draft || endedRef.current) return;
+      if (resumeUntil) {
+        const beat = Math.max(0, Math.ceil((resumeUntil - now) / 1000));
+        if (beat !== resumeBeat) {
+          resumeBeat = beat;
+          setCountdown(beat);
+          playSound(beat ? "countdown" : "launch");
+          setAnnounce(beat ? `Resuming in ${beat}.` : "Fly!");
         }
-        if (now >= freezeUntil) acc += Math.min(0.1, elapsed);
-        const input = inputRef.current;
-        // A held arrow key steers even while the touch controls are shown.
-        const keySteer = input.left || input.right || input.thrust;
-        if (keySteer || (touchRef.current && (input.joystick?.x || input.joystick?.y))) learn("steer");
-        while (acc >= DT) {
-          acc -= DT;
-          handle(step(world, {
-            ...input,
-            joystick: touchRef.current && !keySteer ? (input.joystick ?? { x: 0, y: 0 }) : undefined,
-          }, DT));
+        if (beat) {
+          drawWorld(ctx, world, art, { x: 0, y: 0 }, skin);
+          return;
         }
+        resumeUntil = 0;
+      }
+      if (now >= nextSync) {
+        nextSync = now + 250;
+        setTargets(world, readTargets(propsRef.current.windows));
+        world.controls = readControls();
+      }
+      if (now >= freezeUntil) acc += Math.min(0.1, elapsed);
+      const input = inputRef.current;
+      // A held arrow key steers even while the touch controls are shown.
+      const keySteer = input.left || input.right || input.thrust;
+      if (keySteer || (touchRef.current && (input.joystick?.x || input.joystick?.y))) learn("steer");
+      while (acc >= DT && !endedRef.current && !world.survival?.draft) {
+        acc -= DT;
+        handle(step(world, {
+          ...input,
+          joystick: touchRef.current && !keySteer ? (input.joystick ?? { x: 0, y: 0 }) : undefined,
+        }, DT));
       }
       if (speechShown && !dialogue.visible(world.time)) {
         speechShown = null;
@@ -687,27 +643,12 @@ export default function OlympusGame(props: OlympusGameProps) {
       const offset = shaking
         ? { x: (Math.random() - 0.5) * 2 * shakeSize, y: (Math.random() - 0.5) * 2 * shakeSize }
         : { x: 0, y: 0 };
-      drawWorld(ctx, world, art, offset);
+      drawWorld(ctx, world, art, offset, skin);
 
       if (now >= nextHud) {
         nextHud = now + 100;
-        const w = world;
-        setHud((h) => {
-          const next = {
-            score: w.score,
-            lives: w.lives,
-            anger: Math.round(w.anger),
-            statue: w.statue.hp / w.statue.maxHp,
-            phase: w.phase,
-          };
-          return h.score === next.score &&
-            h.lives === next.lives &&
-            h.anger === next.anger &&
-            h.statue === next.statue &&
-            h.phase === next.phase
-            ? h
-            : next;
-        });
+        const next = readHud(world);
+        setHud(h => (Object.keys(next) as (keyof Hud)[]).some(k => next[k] !== h[k]) ? next : h);
       }
     };
 
@@ -715,9 +656,9 @@ export default function OlympusGame(props: OlympusGameProps) {
     // A slow connection may take a few seconds; never count that as play time.
     const begin = () => void Promise.all([loadStatueImage(), rankedAttemptRef.current]).then(([image, attempt]) => {
       if (disposed) return;
-      // A named player's win could never be saved without a ticket: do not start the clock.
-      startBlocked = attemptBlocker(propsRef.current.progress.epoch, attempt)
-        ?? (image ? null : "The statue image could not load. Retry to start the level.");
+      // Start a ranked flight only after receiving the matching ticket.
+      startBlocked = attemptBlocker(progress.epoch, attempt)
+        ?? (image ? null : "The statue image could not load. Retry to start your flight.");
       setStartError(startBlocked);
       if (startBlocked || !image) return;
       setPreparing(false);
@@ -732,42 +673,78 @@ export default function OlympusGame(props: OlympusGameProps) {
         particleScale: reducedMotion ? 0.35 : 1,
         touch: touchRef.current,
         phoneMode: isPhoneTouchDevice(touchDevice),
-        level: propsRef.current.progress.resumeLevel,
-        upgrades: attempt?.ticket?.upgrades ?? propsRef.current.progress.resources.upgrades,
+        survival: { seed: flight.seed, modifier: flight.rule?.id, season: flight.season.id },
       });
+      dialogue = createDialogue(world.level);
+      setHud(readHud(world));
       setTargets(world, readTargets(propsRef.current.windows));
       last = performance.now();
       raf = requestAnimationFrame(frame);
     });
     // Retry asks the server for a fresh ticket; the failed one is never reused.
-    retryStartRef.current = () => {
+    const retry = () => {
       if (!startBlocked) return; // already retrying
       startBlocked = null;
       setStartError(null);
-      rankedAttemptRef.current = beginRankedAttempt(propsRef.current.progress.resumeLevel, propsRef.current.progress.epoch);
+      rankedAttemptRef.current = requestTicket();
       begin();
     };
     begin();
 
     const pause = (value: boolean) => {
-      if (endedRef.current) return;
+      if (endedRef.current || startBlocked || world?.survival?.draft) return;
       if (!value && rotateRequiredRef.current) return;
       pausedRef.current = value;
       inputRef.current = { ...NO_INPUT };
       setPaused(value);
       if (value) suspendSound();
       else {
-        resumedAtRef.current = performance.now();
+        last = performance.now();
+        if (launchTime >= launchSeconds) {
+          resumeUntil = last + 2000;
+          resumeBeat = 0;
+          setCountdown(2);
+        }
         unlockSound();
         canvas.focus();
       }
     };
 
+    const choose = (id: PerkId) => {
+      if (rotateRequiredRef.current || endedRef.current || !world?.survival) return;
+      const starter = world.phase === "play";
+      if (!choosePerk(world, id)) return;
+      if (!starter) {
+        propsRef.current.onRestore();
+        setSpeech(null);
+        speechShown = null;
+        hintAnnounced = false;
+        dialogue = createDialogue(world.level, Math.random, world.survival);
+      }
+      setDraft(null);
+      const perks = world.survival.perks;
+      setUpgrades((Object.keys(perks) as PerkId[]).filter(key => perks[key] > 0).map(key =>
+        catalogue[key].name + (perks[key] > 1 ? " ×" + perks[key] : "")
+      ));
+      setHud(readHud(world));
+      setAnnounce(`${catalogue[id].name} selected. ${world.survival.eclipse ? flight.season.name + "! " : ""}Next up, ${levelInfo(world.level).name}.`);
+      acc = 0;
+      nextSync = 0;
+      last = performance.now();
+      pausedRef.current = false;
+      setPaused(false);
+      inputRef.current = { ...NO_INPUT };
+      unlockSound();
+      playSound("launch");
+      canvas.focus();
+    };
+    controls.current = { pause, choose, retry, finish: () => finish(true) };
+
     // Listens in the capture phase and stops game keys there, so a focused
     // desktop icon or button never also reacts to Space or Enter.
     const onKeyDown = (e: KeyboardEvent) => {
       // The start-error buttons need normal Tab, Enter and Space.
-      if (endedRef.current || startBlocked) return;
+      if (endedRef.current || startBlocked || world?.survival?.draft) return;
       if (e.key === "Escape" || e.key === "p" || e.key === "P") {
         if (e.repeat) return;
         e.preventDefault();
@@ -788,7 +765,7 @@ export default function OlympusGame(props: OlympusGameProps) {
       e.preventDefault();
       e.stopPropagation();
       unlockSound();
-      if (launchTime < LAUNCH_SECONDS) return;
+      // Let players hold fire or line up a turn during the countdown.
       inputRef.current = { ...inputRef.current, [control]: true };
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -796,6 +773,7 @@ export default function OlympusGame(props: OlympusGameProps) {
       if (control) inputRef.current = { ...inputRef.current, [control]: false };
     };
     const onPointerDown = (e: PointerEvent) => {
+      if (endedRef.current || pausedRef.current || world?.survival?.draft) return;
       unlockSound();
       // pointerType, not (pointer: coarse): touch laptops and monitors have a fine primary pointer.
       if (touchRef.current || e.pointerType !== "touch") return;
@@ -833,6 +811,7 @@ export default function OlympusGame(props: OlympusGameProps) {
 
     return () => {
       disposed = true;
+      controls.current = null;
       cancelAnimationFrame(raf);
       for (const t of timers) clearTimeout(t);
       window.removeEventListener("keydown", onKeyDown, true);
@@ -855,11 +834,7 @@ export default function OlympusGame(props: OlympusGameProps) {
   const resume = () => {
     if (rotateRequiredRef.current) return;
     enterGameFullscreen();
-    unlockSound();
-    pausedRef.current = false;
-    resumedAtRef.current = performance.now();
-    setPaused(false);
-    canvasRef.current?.focus();
+    controls.current?.pause(false);
   };
 
   const steer = (joystick: StickVector) => {
@@ -873,25 +848,18 @@ export default function OlympusGame(props: OlympusGameProps) {
     canvasRef.current?.focus();
   };
 
-  const showPause = () => {
-    inputRef.current = { ...NO_INPUT };
-    pausedRef.current = true;
-    setPaused(true);
-    suspendSound();
-  };
-
-  if (restartProgress) return (
-    <div className="olympus-paused" role="dialog" aria-modal="true" aria-label="Olympus Flight School" onKeyDown={trapMenuFocus}>
-      <div className="h-full w-full" style={{ maxWidth: windowDefaults.olympus.width, maxHeight: windowDefaults.olympus.height }}>
-        <FlightSchoolIntro touch={touch} onStart={() => props.onEnd(true, restartProgress)} />
-      </div>
-    </div>
-  );
+  const showPause = () => controls.current?.pause(true);
+  const finish = () => controls.current?.finish();
+  const { flight } = props;
+  const info = levelInfo(hud.power);
+  const title = hud.eclipse ? flight.season.name + " · " + info.name : info.name;
+  const label = flight.rule?.name ?? "Endless";
+  const target = flight.challenge?.score ?? personalTarget;
 
   const statueAwake = hud.phase !== "play";
   const meter = statueAwake ? hud.statue : hud.anger / 100;
   // Keyboard: above the taskbar. Touch: under Pause in the HUD column, clear of the icons, joystick and FIRE.
-  const lessonBox = lesson < LESSON_DONE && countdown === 0 && !paused && !rotateRequired && !ending && !startError && (
+  const lessonBox = lesson < LESSON_DONE && countdown === 0 && !draft && !paused && !rotateRequired && !ending && !startError && (
     <div className={`olympus-hint tray-tip${touch ? " olympus-hint-corner" : ""}`} style={touch ? undefined : { bottom: TASKBAR_HEIGHT + 12 }}>
       <span aria-hidden="true">
         <b>{copy.flightSchool.title} {lesson + 1}/{LESSON_DONE}</b> · {lessonTip(lesson, touch)}
@@ -909,24 +877,24 @@ export default function OlympusGame(props: OlympusGameProps) {
         className="olympus-canvas"
         style={{ height: touchDevice ? "100%" : `calc(100% - ${TASKBAR_HEIGHT}px)` }}
         onPointerDown={(e) => { if (e.pointerType === "touch") e.preventDefault(); }}
-        tabIndex={paused || ending ? -1 : 0}
+        tabIndex={paused || draft || rotateRequired || ending ? -1 : 0}
         role="application"
         aria-label="Olympus. Left and right arrows turn, up arrow thrusts, Space fires, P or Escape opens the pause menu."
       />
 
-      {preparing && !startError && <p className="olympus-loading" role="status">Preparing your level...</p>}
+      {preparing && !startError && <p className="olympus-loading" role="status">Preparing your flight…</p>}
       {!preparing && countdown > 0 && !paused && !rotateRequired && (
         <div className="olympus-countdown" aria-hidden="true">{countdown}</div>
       )}
 
       {startError && (
-        <div className="olympus-paused" role="alertdialog" aria-modal="true" aria-label="Level not started" onKeyDown={trapMenuFocus}>
+        <div className="olympus-paused" role="alertdialog" aria-modal="true" aria-label="Flight not started" onKeyDown={trapMenuFocus}>
           <div className="olympus-pause-menu">
-            <h2>LEVEL {props.progress.resumeLevel} COULDN’T START</h2>
+            <h2>FLIGHT BLOCKED</h2>
             <p role="status">{startError}</p>
             <div className="olympus-actions">
-              <button type="button" className="olympus-button olympus-button-primary" autoFocus onClick={() => retryStartRef.current?.()}>Retry</button>
-              <button type="button" className="olympus-button" onClick={() => props.onEnd(false)}>Back to desktop</button>
+              <button type="button" className="olympus-button olympus-button-primary" autoFocus onClick={() => controls.current?.retry()}>Retry</button>
+              <button type="button" className="olympus-button" onClick={() => props.onEnd("menu")}>Main menu</button>
             </div>
           </div>
         </div>
@@ -934,19 +902,16 @@ export default function OlympusGame(props: OlympusGameProps) {
 
       {statueAwake && <div className="olympus-dark" aria-hidden="true" />}
 
-      {/* HUD, level name and Pause share one column, so they can never overlap. */}
+      {/* Keep the HUD compact so touch controls and the next warning stay visible. */}
       <div className="olympus-corner">
         <div className="olympus-hud bevel-out" aria-hidden="true">
           <div className="player-lcd">
-            <div className="flex justify-between gap-4">
-              <span>MARBLE {String(hud.score).padStart(6, "0")}</span>
-              <span>LEVEL {props.progress.resumeLevel}</span>
-              <span className="flex items-center gap-1">
-                {Array.from({ length: Math.max(0, hud.lives) }, (_, i) => (
-                  <svg key={i} viewBox="-25 -35 46 67" width="10" height="16" aria-hidden="true">
-                    <PaperPlaneSvg />
-                  </svg>
-                ))}
+            <div className="flex items-center justify-between gap-3">
+              <span>SCORE {String(hud.score).padStart(6, "0")}</span>
+              <span>{elapsedTime(hud.seconds * 1000)}</span>
+              <span className="flex items-center gap-1 text-white">
+                <svg viewBox="-25 -35 46 67" width="10" height="16"><PaperPlaneSvg /></svg>×{hud.lives}
+                {hud.shields > 0 && <span className="text-cyan-200">◇{hud.shields}</span>}
               </span>
             </div>
             <div className="olympus-hud-meter mt-1 flex items-center gap-2">
@@ -962,10 +927,18 @@ export default function OlympusGame(props: OlympusGameProps) {
         </div>
 
         <div className="olympus-corner-row">
-          <div className="olympus-power-label" aria-hidden="true">{levelInfo(props.progress.resumeLevel).name}</div>
-          {!paused && !rotateRequired && !ending && !startError && (
+          <div className="olympus-power-label" aria-hidden="true">{title}</div>
+          {!draft && !paused && !rotateRequired && !ending && !startError && (
             <button type="button" className="olympus-button olympus-pause-trigger" onClick={showPause} aria-label="Pause game">Ⅱ Pause</button>
           )}
+        </div>
+        <div className="olympus-run-status" aria-hidden="true">
+          {hud.combo >= 2 && <span>{hud.combo} hits · ×{hud.multiplier}</span>}
+          {hud.defeated > 0 && <span>{hud.defeated} down</span>}
+          {target > 0 && <span className={hud.score > target ? "olympus-target-beaten" : undefined}>
+            {hud.score > target ? (flight.challenge ? "Target beaten!" : "New best!")
+              : `${flight.challenge ? "Target" : "Best"} ${target.toLocaleString("en")}`}
+          </span>}
         </div>
         {touch && lessonBox}
       </div>
@@ -996,7 +969,7 @@ export default function OlympusGame(props: OlympusGameProps) {
       {/* The status line reads each tip. */}
       {!touch && lessonBox}
 
-      {rotateRequired && !ending && (
+      {rotateRequired && !ending && !startError && (
         <div className="olympus-rotate">
           <div role="status">
             <span className="olympus-rotate-icon" aria-hidden="true">↻</span>
@@ -1004,41 +977,44 @@ export default function OlympusGame(props: OlympusGameProps) {
             <p>Turn your phone or tablet sideways to landscape.</p>
             <p>Your game is paused while you rotate.</p>
           </div>
-          <button type="button" className="olympus-button" onClick={() => props.onEnd(false)}>
-            Back to desktop
-          </button>
+          {hud.seconds >= 1
+            ? <button type="button" className="olympus-button" onClick={finish}>End flight &amp; save</button>
+            : <button type="button" className="olympus-button" onClick={() => props.onEnd("menu")}>Main menu</button>}
         </div>
       )}
 
-      {paused && !rotateRequired && !ending && !startError && (
+      {paused && !draft && !rotateRequired && !ending && !startError && (
         <div className="olympus-paused" role="dialog" aria-modal="true" aria-label="Game paused" onKeyDown={trapMenuFocus}>
           <div className="olympus-pause-menu">
-            <p className="olympus-menu-hint">LEVEL {props.progress.resumeLevel} · MARBLE {String(hud.score).padStart(6, "0")}</p>
-            <h2>PAUSED</h2>
-            <p>{levelInfo(props.progress.resumeLevel).name}</p>
-            <p className="olympus-mission-brief">{missionInfo(props.progress.resumeLevel).briefing}</p>
-            <p className="olympus-menu-hint">{levelInfo(props.progress.resumeLevel).hint}</p>
-            <p>Your level is on hold.</p>
+            <p className="olympus-menu-hint">{label} · {elapsedTime(hud.seconds * 1000)} · {hud.score.toLocaleString("en")} pts</p>
+            <h2>Paused</h2>
+            <p className="olympus-mission-brief">{title}</p>
+            <p className="olympus-menu-hint">{statueAwake ? info.hint : "Break rocks and desktop icons to wake the statue."}</p>
+            {flight.rule && <p className="olympus-menu-hint">{flight.rule.description}</p>}
+            {hud.eclipse && <p className="olympus-menu-hint">{flight.season.hint}</p>}
+            <p className="olympus-pause-totals">{hud.defeated} defeated · {hud.marble.toLocaleString("en")} marble · {hud.lives} {hud.lives === 1 ? "life" : "lives"}</p>
+            {upgrades.length > 0 && <p className="olympus-menu-hint">Picks · {upgrades.join(", ")}</p>}
             <div className="olympus-actions">
               <button type="button" className="olympus-button olympus-button-primary" autoFocus onClick={resume}>Resume</button>
-              <button type="button" className="olympus-button" onClick={() => props.onEnd(false)}>Exit to desktop</button>
+              <button type="button" className="olympus-button" aria-pressed={muted} aria-label="Mute sound effects"
+                onClick={() => setMuted(toggleSound())}>Sound {muted ? "off" : "on"}</button>
+              {hud.seconds >= 1
+                ? <button type="button" className="olympus-button" onClick={finish}>End flight &amp; save</button>
+                : <button type="button" className="olympus-button" onClick={() => props.onEnd("menu")}>Main menu</button>}
             </div>
             <FullscreenHelp duringGame />
           </div>
         </div>
       )}
 
-      {touch && countdown === 0 && !paused && !rotateRequired && !ending && !startError && <TouchPad onPress={press} onMove={steer} />}
-
-      {ending && (
-        <EndScreen
-          ending={ending}
-          level={props.progress.resumeLevel}
-          onReplay={(progress) => props.onEnd(true, progress)}
-          onStartOver={setRestartProgress}
-          onExit={() => props.onEnd(false)}
-        />
+      {draft && !rotateRequired && !ending && (
+        <UpgradeDraft choices={draft.choices} starter={draft.starter} number={hud.defeated} lives={hud.lives}
+          seasonName={flight.season.name} seasonalBonus={hud.eclipse ? (flight.rule?.id === "rush" ? 200 : 100) : 0}
+          onChoose={id => controls.current?.choose(id)} onFinish={finish} />
       )}
+      {touch && !preparing && !paused && !draft && !rotateRequired && !ending && !startError && <TouchPad onPress={press} onMove={steer} />}
+
+      {ending && <EndScreen result={ending} progress={props.progress} flight={flight} onEnd={props.onEnd} />}
 
       <p role="status" className="sr-only">
         {announce}

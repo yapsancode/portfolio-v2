@@ -1,12 +1,13 @@
 "use client";
 
-import type { LevelResult, LevelTicket } from "./leaderboard";
+import type { Challenge, LevelResult, LevelTicket, ScoreBoard, ScoreEntry, SurvivalMode, SurvivalResult, SurvivalTicket } from "./leaderboard";
 
 import { LAST_LEVEL, parseProgress, progressAt, type Progress } from "./levels";
-import type { SharedScore } from "./sharing";
+import { parseGuestChallenge, type SharedScore } from "./sharing";
+import { seasonAt } from "./seasons";
 import { collectMarble, parseResources, purchaseRefit, upgradeCount, type Upgrade } from "./resources";
 
-export type RankedAttempt = { ticket: LevelTicket | null; error: string | null };
+export type RankedAttempt = { ticket: LevelTicket | SurvivalTicket | null; error: string | null };
 export type ScoreSubmission = { record: () => Promise<Progress>; share: () => Promise<SharedScore> };
 
 export async function leaderboardRequest<T>(path: string, method = "GET", data?: unknown): Promise<T> {
@@ -35,13 +36,48 @@ export async function beginRankedAttempt(level: number, epoch: string | null): P
   }
 }
 
+export async function loadChallenge(id: string): Promise<Challenge> {
+  if (id.startsWith("guest-")) return parseGuestChallenge(id);
+  return leaderboardRequest<Challenge>(`share?id=${encodeURIComponent(id)}`);
+}
+
+export function loadScores(board: ScoreBoard) {
+  return leaderboardRequest<{ entries: ScoreEntry[]; day?: string; asOf?: number }>(`scores?board=${board}`);
+}
+
+export async function beginSurvivalAttempt(
+  mode: SurvivalMode, epoch: string | null, day?: string | null, season = seasonAt().key,
+): Promise<RankedAttempt> {
+  if (!epoch) return { ticket: null, error: null };
+  const expectedDay = mode === "daily" ? day ?? new Date().toISOString().slice(0, 10) : null;
+  try {
+    const ticket = await leaderboardRequest<SurvivalTicket>("survival", "POST", { mode, epoch, day: expectedDay });
+    if (ticket.season !== season) throw new Error("The server is on a different season. Check your device clock and reopen Olympus.");
+    if (ticket.mode !== mode || ticket.day !== expectedDay || !ticket.token) {
+      throw new Error("This challenge changed. Reopen Olympus to get the current rules.");
+    }
+    return { ticket, error: null };
+  } catch (error) {
+    return { ticket: null, error: error instanceof Error ? error.message : "Ranked play is offline." };
+  }
+}
+
+export function finishSurvivalAttempt(session: Promise<RankedAttempt>, result: SurvivalResult): ScoreSubmission {
+  const { score, durationMs, statues } = result;
+  return submitScore("survival", session, { score, durationMs, statues });
+}
+
 export function finishRankedAttempt(session: Promise<RankedAttempt>, result: LevelResult): ScoreSubmission {
+  return submitScore("session", session, result);
+}
+
+function submitScore(path: "session" | "survival", session: Promise<RankedAttempt>, result: LevelResult | SurvivalResult): ScoreSubmission {
   let pending: Promise<Progress> | null = null;
   const record = (): Promise<Progress> => {
     if (!pending) {
       pending = session.then(async ({ ticket, error }) => {
         if (!ticket) throw new Error(error ?? "This attempt could not connect to your save.");
-        const data = await leaderboardRequest<{ progress: Progress }>("session", "PATCH", { token: ticket.token, ...result });
+        const data = await leaderboardRequest<{ progress: Progress }>(path, "PATCH", { token: ticket.token, ...result });
         return parseProgress(data.progress);
       }).catch((error) => {
         pending = null;
@@ -50,18 +86,23 @@ export function finishRankedAttempt(session: Promise<RankedAttempt>, result: Lev
     }
     return pending;
   };
-  // Start saving at victory, even if the player immediately exits the screen.
+  // Start saving at game over, even if the player immediately replays or exits.
   void record().catch(() => {});
-  return { record, share: async () => {
+  const createShare = async () => {
     await record();
     const { ticket } = await session;
-    if (!ticket) throw new Error("Save your haul before sharing it.");
-    const data = await leaderboardRequest<{ share: SharedScore }>("share", "POST", { token: ticket.token });
+    if (!ticket) throw new Error("Save your score before sharing it.");
+    const data = await leaderboardRequest<{ share: SharedScore }>("share", "POST", { token: ticket.token, survival: path === "survival" });
     return data.share;
+  };
+  let sharing: Promise<SharedScore> | null = null;
+  return { record, share: () => {
+    sharing ??= createShare().catch(error => { sharing = null; throw error; });
+    return sharing;
   } };
 }
 
-/** A named player never plays without a ticket: a win could never be saved. Guests need none. */
+/** Ranked play needs a ticket. Guests never need the network. */
 export function attemptBlocker(epoch: string | null, attempt: RankedAttempt | null): string | null {
   if (!epoch || attempt?.ticket) return null;
   return attempt?.error ?? "This attempt could not connect to your save.";
@@ -100,10 +141,10 @@ export function guestProgress(): { progress: Progress; notice: string } {
     const progress = raw ? readGuest(raw) : progressAt();
     return { progress, notice: newerSave(raw) ? NEWER_NOTICE : "Guest progress stays in this browser. It is separate from a named player’s save." };
   } catch {
-    if (raw === null) return { progress: progressAt(), notice: "Guest save could not be read. Starting at level 1; progress may not survive closing the game." };
+    if (raw === null) return { progress: progressAt(), notice: "Guest save could not be read. Progress may not survive closing the game." };
     keepCopy(raw);
     return { progress: progressAt(), notice: newerSave(raw) ? `${NEWER_NOTICE} A copy was kept in this browser.`
-      : "Guest save could not be read. Starting at level 1; a copy of the old save was kept in this browser." };
+      : "Guest save could not be read. A copy of the old save was kept in this browser." };
   }
 }
 

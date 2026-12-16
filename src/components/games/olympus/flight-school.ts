@@ -1,4 +1,4 @@
-// Flight School: level 1 tips, one at a time. Each step waits for one kind of event.
+// Flight School: first flight tips, one at a time. Each step waits for one kind of event.
 // "steer" is not a game event: OlympusGame sends it on the first turn, thrust or stick push.
 const WAITS_FOR: readonly (readonly string[])[] = [
   ["steer"],
