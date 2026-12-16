@@ -13,6 +13,7 @@ import Window from "@/components/window/Window";
 import { windowRegistry } from "@/components/window/windowRegistry";
 import BootScreen from "./BootScreen";
 import DesktopIcon from "./DesktopIcon";
+import { useIconLayout } from "./useIconLayout";
 import { MusicProvider } from "./music";
 import ShootingStar from "./ShootingStar";
 import Taskbar, { TASKBAR_HEIGHT } from "./Taskbar";
@@ -228,6 +229,7 @@ function useIsMobile(): boolean {
 function DesktopRoot({ launch }: { launch?: WindowId }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const isMobile = useIsMobile();
+  const { nav, moveIcon, resetIcons } = useIconLayout();
   // "Shut Down..." in the Start menu: a full-screen goodbye until restart.
   const [shutDown, setShutDown] = useState(false);
 
@@ -399,16 +401,21 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           </div>
         </div>
 
+        <span id="desktop-move-help" hidden>
+          Drag or use Shift and the arrow keys to move an icon.
+        </span>
         {/* Icon column. On short screens it wraps into a second column, like
             real Windows, instead of running under the taskbar. */}
         <nav
+          ref={nav}
           inert={playing}
           aria-label="Desktop icons"
-          className="absolute left-2 top-2 z-10 flex flex-col flex-wrap content-start items-start gap-1"
+          className="pointer-events-none absolute flex flex-col flex-wrap content-start items-start gap-1"
           style={{
             left: "max(8px, env(safe-area-inset-left))",
+            right: "max(8px, env(safe-area-inset-right))",
             top: "max(8px, env(safe-area-inset-top))",
-            maxHeight: `calc(100% - ${TASKBAR_HEIGHT + 16}px - env(safe-area-inset-top) - env(safe-area-inset-bottom))`,
+            bottom: `calc(${TASKBAR_HEIGHT + 8}px + env(safe-area-inset-bottom))`,
           }}
         >
           {desktopIcons.map((icon) => (
@@ -419,6 +426,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
               icon={icon.icon}
               isMobile={isMobile}
               hidden={destroyedIcons.includes(icon.id)}
+              onMove={moveIcon}
               onOpen={() => openWindow(icon.opens)}
             />
           ))}
@@ -466,6 +474,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
             }))}
             onTaskClick={(id) => dispatch({ type: "TASK_CLICK", id })}
             onOpenIcon={openWindow}
+            onResetIcons={resetIcons}
             onShutDown={() => setShutDown(true)}
           />
         </div>

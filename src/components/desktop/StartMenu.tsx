@@ -11,6 +11,7 @@ export type StartMenuProps = {
   /** `restoreFocus` is true when the menu was closed from the keyboard. */
   onClose: (restoreFocus: boolean) => void;
   onOpenWindow: (id: WindowId) => void;
+  onResetIcons: () => void;
   onShutDown: () => void;
 };
 
@@ -39,6 +40,7 @@ function Item({
 export default function StartMenu({
   onClose,
   onOpenWindow,
+  onResetIcons,
   onShutDown,
 }: StartMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -92,7 +94,7 @@ export default function StartMenu({
       />
       <div
         ref={menuRef}
-        className="start-menu bevel-out absolute bottom-full left-1 z-50 mb-1"
+        className="start-menu bevel-out absolute bottom-full left-1 z-50 mb-1 max-h-[calc(100dvh-48px)] overflow-y-auto"
         role="menu"
         aria-label="Start menu"
         onKeyDown={onKeyDown}
@@ -113,6 +115,14 @@ export default function StartMenu({
           ))}
           <div className="start-menu-separator" role="separator" />
           <Item icon="cd" label="Music player" onClick={() => open("music")} />
+          <Item
+            icon="logo"
+            label="Reset icon positions"
+            onClick={() => {
+              onClose(true);
+              onResetIcons();
+            }}
+          />
           <div className="start-menu-separator" role="separator" />
           <Item
             icon="power"

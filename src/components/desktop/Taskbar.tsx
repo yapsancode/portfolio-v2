@@ -20,6 +20,7 @@ export type TaskbarProps = {
   windows: TaskbarWindow[];
   onTaskClick: (id: WindowId) => void;
   onOpenIcon: (id: WindowId) => void;
+  onResetIcons: () => void;
   onShutDown: () => void;
 };
 
@@ -46,6 +47,7 @@ export default function Taskbar({
   windows,
   onTaskClick,
   onOpenIcon,
+  onResetIcons,
   onShutDown,
 }: TaskbarProps) {
   const [startOpen, setStartOpen] = useState(false);
@@ -63,6 +65,7 @@ export default function Taskbar({
             if (restoreFocus) startButtonRef.current?.focus();
           }}
           onOpenWindow={onOpenIcon}
+          onResetIcons={onResetIcons}
           onShutDown={onShutDown}
         />
       )}
