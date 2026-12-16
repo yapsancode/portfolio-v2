@@ -1,18 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { buddy, buddyWhatsApp, type Enquiry } from "@/config/buddy";
+import { useLayoutEffect, useRef, useState } from "react";
+import { buddy, buddyWhatsApp } from "@/config/buddy";
 import { projects } from "@/config/site";
 import { TASKBAR_HEIGHT } from "../Taskbar";
-import type { Appearance } from "./useBuddy";
+import type { Appearance, Step } from "./useBuddy";
 import MarbleBuddy from "./MarbleBuddy";
 import styles from "./Buddy.module.css";
 
-type Step = "hello" | "website" | Enquiry | keyof typeof buddy.goodbye;
-type Props = {
+type Dialogue = {
+  step: Step;
+  setStep: (next: Step) => void;
+  onClose: () => void;
+  onWork: () => void;
+};
+
+type Props = Dialogue & {
   appearance: Appearance;
   onLand: () => void;
   onWake: () => void;
-  onRest: (preference?: "idle" | "away") => void;
-  onWork: () => void;
 };
 
 /** Inside the wallpaper so the light stays behind any open windows. */
@@ -25,13 +29,12 @@ export function Summon() {
   );
 }
 
-type ConversationProps = Pick<Props, "onRest" | "onWork"> & {
+type ConversationProps = Dialogue & {
   automatic: boolean;
   calls: number;
 };
 
-function Conversation({ automatic, calls, onRest, onWork }: ConversationProps) {
-  const [step, setStep] = useState<Step>("hello");
+function Conversation({ automatic, calls, step, setStep, onClose, onWork }: ConversationProps) {
   const panel = useRef<HTMLDivElement>(null);
   const interacted = useRef(false);
   const goodbye = step === "browse" || step === "later";
@@ -44,12 +47,6 @@ function Conversation({ automatic, calls, onRest, onWork }: ConversationProps) {
       el.querySelector<HTMLElement>(goodbye ? "p" : "[data-answers] > *")?.focus({ preventScroll: true });
     }
   }, [step, automatic, goodbye]);
-
-  useEffect(() => {
-    if (!goodbye) return;
-    const timer = window.setTimeout(() => onRest(), 6000);
-    return () => window.clearTimeout(timer);
-  }, [goodbye, onRest]);
 
   const reply = step === "hello" || step === "website" || goodbye ? null : buddy.replies[step];
   const example = reply && "example" in reply ? reply.example : null;
@@ -68,7 +65,7 @@ function Conversation({ automatic, calls, onRest, onWork }: ConversationProps) {
           buddy.exe
           <button
             type="button" className={styles.close} aria-label="Tutup Buddy"
-            title="Tutup Buddy" onClick={() => onRest("away")}
+            title="Tutup Buddy" onClick={onClose}
           >
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
               <path d="m2 2 8 8M2 10l8-8" stroke="currentColor" strokeWidth="2" />
@@ -86,37 +83,35 @@ function Conversation({ automatic, calls, onRest, onWork }: ConversationProps) {
             </span>
           )}
         </p>
-        {!goodbye && (
-          <div
-            key={step} className={styles.answers} data-answers
-            onClickCapture={() => { interacted.current = true; }}
-          >
-            {step === "hello" || step === "website" ? (
-              (step === "hello" ? buddy.choices : buddy.topics).map(([label, next]) => (
-                <button key={next} type="button" onClick={() => setStep(next)}>{label}</button>
-              ))
-            ) : (
-              <>
-                <a href={buddyWhatsApp(step)} target="_blank" rel="noopener noreferrer">{buddy.whatsapp}</a>
-                {exampleUrl && example ? (
-                  <a href={exampleUrl} target="_blank" rel="noopener noreferrer">{example.label}</a>
-                ) : (
-                  <button type="button" onClick={() => { onRest(); onWork(); }}>{buddy.work}</button>
-                )}
-                <button type="button" onClick={() => setStep("later")}>{buddy.later}</button>
-              </>
-            )}
-            {step !== "hello" && (
-              <button className={styles.back} type="button" onClick={() => setStep(back)}>Kembali</button>
-            )}
-          </div>
-        )}
+        <div
+          key={step} className={styles.answers} data-answers
+          onClickCapture={() => { interacted.current = true; }}
+        >
+          {step === "hello" || step === "website" ? (
+            (step === "hello" ? buddy.choices : buddy.topics).map(([label, next]) => (
+              <button key={next} type="button" onClick={() => setStep(next)}>{label}</button>
+            ))
+          ) : !goodbye && (
+            <>
+              <a href={buddyWhatsApp(step)} target="_blank" rel="noopener noreferrer">{buddy.whatsapp}</a>
+              {exampleUrl && example ? (
+                <a href={exampleUrl} target="_blank" rel="noopener noreferrer">{example.label}</a>
+              ) : (
+                <button type="button" onClick={onWork}>{buddy.work}</button>
+              )}
+              <button type="button" onClick={() => setStep("later")}>{buddy.later}</button>
+            </>
+          )}
+          {step !== "hello" && (
+            <button className={styles.back} type="button" onClick={() => setStep(back)}>Kembali</button>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-export default function Buddy({ appearance, onWake, onLand, onRest, onWork }: Props) {
+export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const actor = useRef<HTMLButtonElement>(null);
   const [calls, setCalls] = useState(0);
@@ -140,33 +135,16 @@ export default function Buddy({ appearance, onWake, onLand, onRest, onWork }: Pr
     return () => { cancelled = true; };
   }, [arriving, onLand]);
 
-  useEffect(() => {
-    if (!open) return;
-    function dismiss(event: PointerEvent | FocusEvent) {
-      if (!root.current?.contains(event.target as Node)) onRest();
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || document.querySelector(".start-menu")) return;
-      event.stopPropagation();
-      if (root.current?.contains(document.activeElement)) actor.current?.focus();
-      onRest();
-    }
-    document.addEventListener("pointerdown", dismiss, true);
-    document.addEventListener("focusin", dismiss, true);
-    document.addEventListener("keydown", escape, true);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss, true);
-      document.removeEventListener("focusin", dismiss, true);
-      document.removeEventListener("keydown", escape, true);
-    };
-  }, [open, onRest]);
-
   return (
     <div
       ref={root}
       className={styles.buddy}
       style={{ bottom: `calc(${TASKBAR_HEIGHT}px + env(safe-area-inset-bottom))` }}
       data-state={open ? "open" : "idle"}
+      onKeyDown={(event) => {
+        // Escape inside Buddy shouldn't close a desktop window underneath it.
+        if (event.key === "Escape") event.stopPropagation();
+      }}
     >
       <button
         type="button"
@@ -176,7 +154,7 @@ export default function Buddy({ appearance, onWake, onLand, onRest, onWork }: Pr
         title="buddy.exe"
         aria-expanded={talking}
         onClick={() => {
-          if (open) return onRest();
+          if (arriving) return;
           setCalls((n) => n + 1);
           onWake();
         }}
@@ -186,7 +164,7 @@ export default function Buddy({ appearance, onWake, onLand, onRest, onWork }: Pr
         </span>
       </button>
       {talking && (
-        <Conversation automatic={appearance === "greeting"} calls={calls} onRest={onRest} onWork={onWork} />
+        <Conversation automatic={appearance === "greeting"} calls={calls} {...dialogue} />
       )}
     </div>
   );

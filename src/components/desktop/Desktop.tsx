@@ -458,7 +458,9 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
             appearance={buddy.appearance}
             onLand={buddy.land}
             onWake={buddy.wake}
-            onRest={buddy.rest}
+            onClose={buddy.close}
+            step={buddy.step}
+            setStep={buddy.setStep}
             onWork={() => openWindow("work")}
           />
         )}

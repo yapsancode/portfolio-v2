@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import type { buddy, Enquiry } from "@/config/buddy";
 import { watchVisitor } from "./visitor";
 
 const KEY = "isyraf98:buddy";
 type Rest = "idle" | "away";
 export type Appearance = "summoning" | "called" | "greeting" | "chat" | "idle";
+export type Step = "hello" | "website" | Enquiry | keyof typeof buddy.goodbye;
 
 function preference() {
   try {
@@ -24,6 +26,8 @@ function remember(preference: Rest) {
 
 export function useBuddy(enabled: boolean, defer: boolean) {
   const [mode, setMode] = useState<Appearance | "waiting" | "ready" | "away">("waiting");
+  // Games temporarily unmount the sprite. Keep the visitor's place on the desktop.
+  const [step, setStep] = useState<Step>("hello");
 
   useEffect(() => {
     if (!enabled || mode !== "waiting") return;
@@ -62,6 +66,7 @@ export function useBuddy(enabled: boolean, defer: boolean) {
   }, [mode, enabled, defer]);
 
   function summon() {
+    if (mode === "greeting" || mode === "chat") return;
     remember("idle");
     setMode("called");
   }
@@ -74,13 +79,19 @@ export function useBuddy(enabled: boolean, defer: boolean) {
     });
   }, []);
 
-  const rest = useCallback((preference: Rest = "idle") => {
-    remember(preference);
-    setMode(preference);
-  }, []);
+  function close() {
+    remember("away");
+    setMode("away");
+    setStep("hello");
+  }
+
+  function wake() {
+    if (step === "later" || step === "browse") setStep("hello");
+    setMode("chat");
+  }
 
   const appearance = !enabled || mode === "waiting" || mode === "ready" || mode === "away" ||
     (mode === "idle" && defer) ? null : mode;
   const arriving = appearance === "summoning" || appearance === "called";
-  return { appearance, arriving, summon, land, wake: () => setMode("chat"), rest };
+  return { appearance, arriving, summon, land, wake, close, step, setStep };
 }
