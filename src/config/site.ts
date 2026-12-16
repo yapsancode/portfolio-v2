@@ -21,7 +21,18 @@ export type WindowId =
 
 export type DesktopIconId = WindowId;
 
+/** Folders in My Work, in display order. */
+export const workCategories = [
+  "Products",
+  "Client Work",
+  "Concepts",
+  "Tools",
+  "Research",
+  "Archive",
+] as const;
+
 export type Project = {
+  category: (typeof workCategories)[number];
   /** Short id — the "file name" in the Work folder and its address bar. */
   slug: string;
   name: string;
@@ -171,10 +182,11 @@ export const site = {
   },
 } as const;
 
-/** Projects in the Work folder, in the order they are listed. */
+/** Projects keep this order within each folder. */
 export const projects: Project[] = [
   {
     slug: "kerjakit",
+    category: "Products",
     name: "KerjaKit",
     year: "2026",
     summary:
@@ -204,6 +216,7 @@ export const projects: Project[] = [
   },
   {
     slug: "iidev-studio",
+    category: "Products",
     name: "IIDev Studio",
     year: "2026 – now",
     summary:
@@ -231,6 +244,7 @@ export const projects: Project[] = [
   },
   {
     slug: "baymax",
+    category: "Tools",
     name: "Baymax",
     year: "2026",
     summary:
@@ -256,6 +270,7 @@ export const projects: Project[] = [
   },
   {
     slug: "rahsia",
+    category: "Concepts",
     name: "Rahsia",
     year: "2026",
     summary: "Private startup–investor matching with local AI. Hack-day prototype.",
@@ -273,6 +288,7 @@ export const projects: Project[] = [
   },
   {
     slug: "klinik-mekar",
+    category: "Client Work",
     name: "Klinik Mekar",
     year: "2025 – 2026",
     summary: "Clinic website with online booking. Completed client engagement.",
@@ -288,6 +304,7 @@ export const projects: Project[] = [
   },
   {
     slug: "risk-checker",
+    category: "Tools",
     name: "Hidden Risk Checker",
     year: "2026",
     summary:
@@ -306,6 +323,7 @@ export const projects: Project[] = [
   },
   {
     slug: "devops-coach",
+    category: "Tools",
     name: "DevOps Coach",
     year: "2026",
     summary: "An open-source DevOps coach that asks for proof of what you learned.",
@@ -324,6 +342,7 @@ export const projects: Project[] = [
   },
   {
     slug: "wedding-invitation",
+    category: "Client Work",
     name: "Wedding Invitation",
     year: "2026",
     summary: "A 3D envelope, a stationery invitation, and a shared wall of wishes.",
@@ -348,6 +367,7 @@ export const projects: Project[] = [
   },
   {
     slug: "halus",
+    category: "Concepts",
     name: "Halus",
     year: "2026",
     summary: "A 3D knife showroom for an invented brand. Studio concept.",
@@ -361,6 +381,7 @@ export const projects: Project[] = [
   },
   {
     slug: "senja-dental",
+    category: "Concepts",
     name: "Senja Dental",
     year: "2026",
     summary: "A bilingual dental website built around WhatsApp booking. Concept.",
@@ -374,6 +395,7 @@ export const projects: Project[] = [
   },
   {
     slug: "tarik-lagi",
+    category: "Concepts",
     name: "Tarik Lagi",
     year: "2026",
     summary: "An animated teh tarik website with WhatsApp ordering. Concept.",
@@ -387,6 +409,7 @@ export const projects: Project[] = [
   },
   {
     slug: "iidev-3d-pipeline",
+    category: "Tools",
     name: "IIDev 3D Pipeline",
     year: "2026",
     summary: "Turns 3D source files into web-ready models and preview renders.",
@@ -399,6 +422,7 @@ export const projects: Project[] = [
   },
   {
     slug: "the-sifu-path",
+    category: "Products",
     name: "The Sifu Path",
     year: "2026",
     summary: "A hands-on software engineering course with quizzes and progress.",
@@ -411,13 +435,14 @@ export const projects: Project[] = [
   },
   {
     slug: "mirror-bot",
+    category: "Client Work",
     name: "Tokyo Paradise Mirror Bot",
     year: "2026",
-    summary: "Copies WhatsApp posts into a Telegram group. In testing.",
+    summary: "Mirrors WhatsApp posts to Telegram for Tokyo Paradise. In production.",
     impact:
-      "Bot that listens to a team's posts in a WhatsApp Community and re-posts them into the matching topics of a Telegram group of about 1,800 members, so the team only has to post in one place. Currently in testing.",
+      "The Tokyo Paradise team posts once in WhatsApp. The bot copies each post to the matching topic in a Telegram group of about 1,800 members. It has been in production since November 2026.",
     story:
-      "It only listens on WhatsApp and never sends. Direct messages, statuses, and groups that are not on the route list are dropped before anything is saved. 221 unit tests cover it.",
+      "The bot only reads WhatsApp messages. It ignores direct messages, statuses, and groups outside the approved list before saving anything.",
     stack: [
       "Node.js 22",
       "TypeScript",
@@ -430,11 +455,12 @@ export const projects: Project[] = [
       "WhatsApp Community (listen only)",
       "-> SQLite queue, one job at a time",
       "-> Telegram topics, ~1,800 members",
-      "status: in testing",
+      "status: in production",
     ],
   },
   {
     slug: "job-radar",
+    category: "Archive",
     name: "job-radar",
     year: "2026",
     summary:
@@ -453,6 +479,7 @@ export const projects: Project[] = [
   },
   {
     slug: "ezbiz-buddy",
+    category: "Archive",
     name: "EzBiz Buddy",
     year: "2026",
     summary: "AI guide for registering a business with SSM. Discontinued.",
@@ -478,6 +505,7 @@ export const projects: Project[] = [
   },
   {
     slug: "esportorium",
+    category: "Archive",
     name: "Esportorium",
     year: "2025 – 2026",
     summary: "Mobile Legends tournament finder for Malaysia. Discontinued.",
@@ -505,6 +533,7 @@ export const projects: Project[] = [
   },
   {
     slug: "opencode-bridge",
+    category: "Archive",
     name: "OpenCode Bridge",
     year: "2026",
     summary: "Ran Claude Code on open models via OpenCode Go. Not in use now.",
@@ -523,6 +552,7 @@ export const projects: Project[] = [
   },
   {
     slug: "socialos",
+    category: "Products",
     name: "SocialOS",
     year: "2026 – now",
     summary: "A social content workspace for multiple brands. In development.",
@@ -535,6 +565,7 @@ export const projects: Project[] = [
   },
   {
     slug: "radar-distill",
+    category: "Research",
     name: "radar-distill",
     year: "2026 – now",
     summary: "Exploring a smaller model for job-fit scoring. Research in progress.",
@@ -547,6 +578,7 @@ export const projects: Project[] = [
   },
   {
     slug: "qalam",
+    category: "Research",
     name: "Qalam",
     year: "2026 – now",
     summary: "Jawi handwriting research, starting with an OCR diagnostic.",

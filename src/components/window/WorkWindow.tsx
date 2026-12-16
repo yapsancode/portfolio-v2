@@ -1,10 +1,45 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
-import { projects, type Project } from "@/config/site";
+import { useState, type ReactNode } from "react";
+import PixelIcon from "@/components/desktop/PixelIcon";
+import { projects, workCategories, type Project } from "@/config/site";
 
 const WORK_PATH = "C:\\isyraf\\work";
+const folders = workCategories.map((name) => ({
+  name,
+  items: projects.filter((project) => project.category === name),
+}));
+
+function projectCount(count: number) {
+  return `${count} ${count === 1 ? "project" : "projects"}`;
+}
+
+function WorkItem({ autoFocus, className, onOpen, children }: {
+  autoFocus: boolean;
+  className: string;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      autoFocus={autoFocus}
+      className={`group flex w-full select-none items-center border border-dotted border-transparent hover:border-win-navy focus:border-white focus:bg-win-navy focus:text-white focus:outline-none ${className}`}
+      onClick={(event) => {
+        // Mouse clicks select via focus. Keyboard and touch open immediately.
+        const input = event.nativeEvent;
+        const touch = "pointerType" in input
+          ? input.pointerType === "touch" || input.pointerType === "pen"
+          : window.matchMedia("(pointer: coarse)").matches;
+        if (event.detail === 0 || touch) onOpen();
+      }}
+      onDoubleClick={onOpen}
+    >
+      {children}
+    </button>
+  );
+}
 
 /** Small pixel prompt, used as the thumbnail for projects with no screenshot. */
 function PromptGlyph() {
@@ -72,7 +107,7 @@ function Preview({ project }: { project: Project }) {
     <div className="bevel-in bg-win-face p-0.5">
       <div className="bg-black px-3 py-3 font-pixel text-lg leading-tight text-[#00ff00]">
         <p>
-          {WORK_PATH}&gt; {project.slug}
+          {`${WORK_PATH}\\${project.category}`}&gt; {project.slug}
         </p>
         {project.console.map((line) => (
           <p key={line}>{line}</p>
@@ -87,35 +122,47 @@ const linkButton =
   "bevel-out bg-win-face px-3 py-1.5 font-pixel text-base leading-none text-black focus-visible:outline-1 focus-visible:-outline-offset-4 focus-visible:outline-dotted focus-visible:outline-black active:translate-x-px active:translate-y-px";
 
 export default function WorkWindow() {
+  const [folder, setFolder] = useState<(typeof folders)[number] | null>(null);
   const [selected, setSelected] = useState<Project | null>(null);
-  // Remembers which project was open, so keyboard focus returns to its row.
+  // Return focus to the item we just closed in its parent folder.
   const [lastOpened, setLastOpened] = useState<string | null>(null);
 
-  const address = selected ? `${WORK_PATH}\\${selected.slug}` : WORK_PATH;
+  const address = [WORK_PATH, folder?.name, selected?.slug].filter(Boolean).join("\\");
+
+  function goBack() {
+    if (selected) {
+      setLastOpened(selected.slug);
+      setSelected(null);
+    } else if (folder) {
+      setLastOpened(folder.name);
+      setFolder(null);
+    }
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-win-face p-1">
       <div className="mb-1 flex shrink-0 items-center gap-2">
-        {selected && (
+        {folder && (
           <button
+            key={selected?.slug ?? "up"}
             type="button"
-            autoFocus
+            autoFocus={!lastOpened}
             className="bevel-out shrink-0 bg-win-face px-3 py-1 font-pixel text-base leading-none active:translate-x-px active:translate-y-px"
-            onClick={() => setSelected(null)}
+            onClick={goBack}
           >
             Back
           </button>
         )}
         <span className="shrink-0 font-pixel text-base">Address</span>
-        <div className="bevel-in min-w-0 flex-1 truncate bg-white px-2 py-1 font-content text-xs">
+        <div title={address} className="bevel-in min-w-0 flex-1 truncate bg-white px-2 py-1 font-content text-xs">
           {address}
         </div>
       </div>
 
       {/* Keyed so the scroll position resets when moving between views. */}
       <div
-        key={selected?.slug ?? "folder"}
-        className="bevel-in min-h-0 flex-1 overflow-auto bg-white"
+        key={address}
+        className="@container win-scroll bevel-in min-h-0 flex-1 overflow-auto bg-white"
       >
         {selected ? (
           <article className="mx-auto max-w-2xl p-3">
@@ -167,21 +214,17 @@ export default function WorkWindow() {
               </p>
             )}
           </article>
-        ) : (
+        ) : folder ? (
           <div className="p-2">
-            <h1 className="px-2 pt-1 text-lg font-bold">Things I&apos;ve built &amp; explored</h1>
-            <p className="mb-2 px-2 text-sm text-neutral-600">
-              Products, client work, concepts, and experiments. Open a project to see more.
-            </p>
+            <h1 className="mb-2 px-2 pt-1 text-lg font-bold">{folder.name}</h1>
             <ul>
-              {projects.map((project) => (
+              {folder.items.map((project) => (
                 <li key={project.slug}>
-                  <button
-                    type="button"
+                  <WorkItem
                     autoFocus={lastOpened === project.slug}
-                    className="group flex w-full items-center gap-3 border border-dotted border-transparent p-2 text-left hover:border-win-navy hover:bg-win-navy hover:text-white focus-visible:border-win-navy focus-visible:bg-win-navy focus-visible:text-white focus-visible:outline-none"
-                    onClick={() => {
-                      setLastOpened(project.slug);
+                    className="gap-3 p-2 text-left"
+                    onOpen={() => {
+                      setLastOpened(null);
                       setSelected(project);
                     }}
                   >
@@ -189,26 +232,49 @@ export default function WorkWindow() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="font-bold">{project.name}</span>
-                        <span className="shrink-0 font-pixel text-base leading-none text-neutral-600 group-hover:text-white group-focus-visible:text-white">
+                        <span className="shrink-0 font-pixel text-base leading-none text-neutral-600 group-focus:text-white">
                           {project.year}
                         </span>
                       </span>
-                      <span className="mt-0.5 block text-sm leading-snug text-neutral-700 group-hover:text-white group-focus-visible:text-white">
+                      <span className="mt-0.5 block text-sm leading-snug text-neutral-700 group-focus:text-white">
                         {project.summary}
                       </span>
                     </span>
-                  </button>
+                  </WorkItem>
                 </li>
               ))}
             </ul>
           </div>
+        ) : (
+          <ul aria-label="Work folders" className="grid grid-cols-2 @md:grid-cols-3 gap-x-2 gap-y-4 p-4">
+            {folders.map((item) => (
+              <li key={item.name}>
+                <WorkItem
+                  autoFocus={lastOpened === item.name}
+                  className="flex-col gap-1 px-1 py-2"
+                  onOpen={() => {
+                    setLastOpened(null);
+                    setFolder(item);
+                  }}
+                >
+                  <PixelIcon name="folder" size={64} />
+                  <span className="font-pixel text-xl leading-none">{item.name}</span>
+                  <span className="text-xs text-neutral-600 group-focus:text-white">
+                    {projectCount(item.items.length)}
+                  </span>
+                </WorkItem>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
       <div className="bevel-well mt-1 shrink-0 px-2 py-0.5 font-pixel text-base leading-none">
         {selected
           ? `${selected.name} (${selected.year})`
-          : `${projects.length} object(s)`}
+          : folder
+            ? projectCount(folder.items.length)
+            : `${folders.length} folders · ${projectCount(projects.length)}`}
       </div>
     </div>
   );
