@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // stray package-lock.json higher up (e.g. in the home folder) and the dev
   // server fails with "Could not find the module ... in the React Client Manifest".
   turbopack: {
-    root: __dirname,
+    root: typeof __dirname === "string" ? __dirname : process.cwd(),
   },
   // Olympus moved under /games; keep saved home-screen shortcuts and old share links working.
   async redirects() {

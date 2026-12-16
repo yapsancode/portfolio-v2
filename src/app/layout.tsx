@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { VT323 } from "next/font/google";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import { site } from "@/config/site";
 import "./globals.css";
 
-const vt323 = VT323({
+const vt323 = localFont({
+  src: "../../assets/fonts/vt323/VT323-Regular.ttf",
   weight: "400",
-  subsets: ["latin"],
   variable: "--font-vt323",
 });
 
