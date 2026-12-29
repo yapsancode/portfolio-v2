@@ -3,6 +3,7 @@ import { buddy, buddyWhatsApp } from "@/config/buddy";
 import { projects } from "@/config/site";
 import { TASKBAR_HEIGHT } from "../Taskbar";
 import type { Appearance, Step } from "./useBuddy";
+import type { Hand } from "../oyen/roam";
 import MarbleBuddy from "./MarbleBuddy";
 import styles from "./Buddy.module.css";
 
@@ -17,6 +18,8 @@ type Dialogue = {
 
 type Props = Dialogue & {
   appearance: Appearance;
+  /** Oyen is beside him, so his hand is on the cat. */
+  hand: Hand | null;
   onLand: () => void;
   onWake: () => void;
 };
@@ -50,7 +53,7 @@ function Conversation({ automatic, calls, step, setStep, disturbed, onReturn, on
   const back = buddy.topics.some(([, topic]) => topic === step) ? "website" : "hello";
 
   return (
-    <div className={styles.balloon} lang="ms" role="region" aria-label="buddy.exe">
+    <div className={styles.balloon} data-buddy-balloon lang="ms" role="region" aria-label="buddy.exe">
       <div ref={panel} className={`${styles.panel} win-scroll`}>
         <div className={styles.header}>
           <span className={styles.star} aria-hidden="true" />
@@ -105,7 +108,7 @@ function Conversation({ automatic, calls, step, setStep, disturbed, onReturn, on
   );
 }
 
-export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props) {
+export default function Buddy({ appearance, hand, onWake, onLand, ...dialogue }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const actor = useRef<HTMLButtonElement>(null);
   const [calls, setCalls] = useState(0);
@@ -147,6 +150,7 @@ export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props
       style={{ bottom: `calc(${TASKBAR_HEIGHT}px + env(safe-area-inset-bottom))` }}
       data-state={open ? "open" : "idle"}
       data-mood={mood}
+      data-hand={(!arriving && hand) || undefined}
       onKeyDown={(event) => {
         // Escape inside Buddy shouldn't close a desktop window underneath it.
         if (event.key === "Escape") event.stopPropagation();
@@ -156,6 +160,7 @@ export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props
         type="button"
         ref={actor}
         className={styles.actor}
+        data-buddy
         aria-label="buddy.exe"
         title="buddy.exe"
         aria-expanded={talking}
@@ -177,7 +182,7 @@ export default function Buddy({ appearance, onWake, onLand, ...dialogue }: Props
                 <path stroke="#ffc153" strokeWidth="2" fill="none" d="M2 14L9 11 11 14 17 13 23 15" />
               </svg>
             )}
-            <MarbleBuddy mood={mood} />
+            <MarbleBuddy mood={hand === "stroke" && mood === "rest" ? "happy" : mood} />
           </span>
         </span>
       </button>

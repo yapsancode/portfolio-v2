@@ -7,7 +7,6 @@ import CareerWindow from "./CareerWindow";
 import ResumeWindow from "./ResumeWindow";
 import PhotosWindow from "./PhotosWindow";
 import MusicWindow from "./MusicWindow";
-import OlympusWindow from "./OlympusWindow";
 import GamesWindow from "./GamesWindow";
 
 /**
@@ -23,6 +22,5 @@ export const windowRegistry: Record<WindowId, ComponentType<{ onOpenWindow: (id:
   resume: ResumeWindow,
   photos: PhotosWindow,
   music: MusicWindow,
-  olympus: OlympusWindow,
   games: GamesWindow,
 };

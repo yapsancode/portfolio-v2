@@ -1,6 +1,5 @@
 // Landmarks in the 736 × 800 bottom crop of the wallpaper. The desktop
-// traces these from the eye to Buddy's shoulder chip. Olympus lights the
-// same seams inside its surviving marble tiles.
+// traces these from the eye to Buddy's shoulder chip.
 export const statueVeins = [
   { at: 0, d: "M243 212L256 208 265 215 278 214 295 229 293 235 308 239 320 253 341 259 340 267 360 278 370 276 391 294 409 298 408 305 424 308 437 320 467 325 476 335 499 338 511 350 530 356" },
   { at: 130, d: "M278 214l6 -16 17 -9 3 -13 14 -7 7 -14 M301 189l12 1 6 -6" },
