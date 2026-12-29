@@ -16,7 +16,6 @@ export type WindowId =
   | "resume"
   | "photos"
   | "music"
-  | "olympus"
   | "games";
 
 export type DesktopIconId = WindowId;
@@ -119,38 +118,6 @@ export const site = {
   inspiration: {
     label: "OS-on-the-web inspiration: zach.dev",
     url: "https://www.zach.dev/",
-  },
-
-  /** Copy for Olympus, the desktop asteroids game (olympus.exe). Drafts: rewrite freely. */
-  olympus: {
-    /** The title screen inside the olympus.exe window. */
-    title: {
-      tagline: "Destroy the desktop. Defy the gods.",
-    },
-    guide: {
-      label: "Story & how to play",
-      title: "Notes from the last pilot",
-      story: "Earth needs marble. They called this a routine pickup. Ask them why they needed a second pilot.",
-      steps: [
-        { title: "Collect marble", text: "Break rocks and icons. Chain hits for a higher score. Spend marble on ship skins.", image: "marble", alt: "A loose marble fragment circled in red near the pointer ship." },
-        { title: "Watch ANGER", text: "When the meter fills, the wallpaper wakes.", image: "anger", alt: "The green ANGER meter in the game's score panel." },
-        { title: "Defy the gods", text: "Shatter the statue. Pick a power for this flight. The next guardian fights differently.", image: "statue", alt: "A red arrow points to the statue's shoulder." },
-      ],
-      back: "Back",
-      play: "Play Olympus",
-    },
-    /** First flight tips for keyboard and touch. */
-    flightSchool: {
-      title: "Flight School",
-      skip: "Skip",
-      steps: [
-        ["← → to turn, hold ↑ to fly", "Drag the stick to fly"],
-        ["Hold Space to fire", "Hold FIRE to shoot"],
-        "Break the desktop to fill the ANGER meter and wake the statue.",
-        "Shoot the statue until its health is zero. Move when you see a warning.",
-      ],
-    },
-    crash: "{name} has performed an illegal operation and will be shut down.",
   },
 
   /** Tooltip shown when a visitor clicks the shooting star. `{n}` = how many they've caught. */
@@ -785,15 +752,6 @@ export const windowDefaults: Record<
     height: 300,
     x: 240,
     y: 90,
-  },
-  // A Win98 warning dialog; Start runs the game over the whole desktop.
-  olympus: {
-    title: "C:\\isyraf\\games\\olympus.exe",
-    icon: "olympus",
-    width: 800,
-    height: 600,
-    x: 300,
-    y: 140,
   },
 };
 

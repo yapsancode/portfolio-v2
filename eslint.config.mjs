@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "output/**", // Local browser captures and compiled QA copies, also gitignored.
     "build/**",
     "next-env.d.ts",
     "crates/game-2048/target/**",

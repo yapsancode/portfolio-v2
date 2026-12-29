@@ -6,9 +6,10 @@ import { openRun, randomSeed, saveRun } from "@/lib/games/2048/storage";
 import { PuzzleSound } from "@/lib/games/2048/sound";
 import { presentTiles, type Tile } from "./tiles";
 import Board, { type Heading } from "./Board";
+import OyenAtBoard from "./OyenAtBoard";
 import styles from "./puzzle.module.css";
 
-type View = { snapshot: Snapshot; status: GameStatus; best: number; turn?: MoveResult; tiles: Tile[] };
+type View = { snapshot: Snapshot; status: GameStatus; best: number; turn?: MoveResult; heading?: Heading; tiles: Tile[] };
 type Session = { engine: Engine; directions: typeof Direction; best: number };
 type Prompt = "restart" | "won" | "gameOver";
 
@@ -51,13 +52,13 @@ export default function PuzzleGame() {
   const sound = useRef<PuzzleSound | null>(null);
   const [muted, setMuted] = useState(false);
 
-  function publish(current: Session, turn?: MoveResult) {
+  function publish(current: Session, turn?: MoveResult, heading?: Heading) {
     const snapshot = current.engine.snapshot();
     const { best, saved } = saveRun(snapshot, current.best);
     current.best = best;
     if (!saved) setNotice("Storage unavailable. Progress lasts for this visit.");
     const status = current.engine.status;
-    setView(previous => ({ snapshot, status, best, turn, tiles: presentTiles(snapshot, turn, previous?.tiles) }));
+    setView(previous => ({ snapshot, status, best, turn, heading, tiles: presentTiles(snapshot, turn, previous?.tiles) }));
   }
   useEffect(() => {
     let disposed = false;
@@ -104,7 +105,7 @@ export default function PuzzleGame() {
       if (turn.changed) {
         // Queue the attack before synchronous storage, which can stall on phones.
         try { sound.current?.play(turn, turn.status); } catch { /* Audio is optional. */ }
-        publish(current, turn);
+        publish(current, turn, heading);
       }
     } catch {
       setNotice("This move could not be completed. Try another direction or start a new game.");
@@ -141,6 +142,9 @@ export default function PuzzleGame() {
       <div className={styles.workspace}>
         <div className={styles.header}>
           <h1 id="game-title">2048</h1>
+          <div className={styles.oyenSlot}>
+            <OyenAtBoard turn={view?.turn} status={view?.status} heading={view?.heading} />
+          </div>
           <dl className={styles.scores}>
             <div><dt>Score</dt><dd>{(snapshot?.score ?? 0).toLocaleString()}
               {!!view?.turn?.scoreDelta && <span key={snapshot?.moves} className={styles.delta} aria-hidden="true">+{view.turn.scoreDelta}</span>}

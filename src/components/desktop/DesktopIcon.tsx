@@ -19,8 +19,6 @@ export type DesktopIconProps = {
   icon: PixelIconName;
   /** Touch / small-screen fallback: a single tap opens instead of double-click. */
   isMobile: boolean;
-  /** Shot down in Olympus: invisible (but keeps its place) until the game ends. */
-  hidden?: boolean;
   onMove: (id: DesktopIconId, point: Point) => void;
   onOpen: () => void;
 };
@@ -30,7 +28,6 @@ export default function DesktopIcon({
   label,
   icon,
   isMobile,
-  hidden = false,
   onMove,
   onOpen,
 }: DesktopIconProps) {
@@ -130,7 +127,6 @@ export default function DesktopIcon({
       className={`desktop-icon${selected ? " selected" : ""}`}
       data-icon-id={id}
       aria-describedby="desktop-move-help"
-      style={hidden ? { visibility: "hidden" } : undefined}
       onPointerDown={beginDrag}
       onPointerMove={trackDrag}
       onPointerUp={endDrag}

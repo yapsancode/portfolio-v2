@@ -7,9 +7,11 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: typeof __dirname === "string" ? __dirname : process.cwd(),
   },
-  // Olympus moved under /games; keep saved home-screen shortcuts and old share links working.
+  // The Olympus game was retired. Send saved shortcuts and shared scores to the Games folder.
   async redirects() {
-    return [{ source: "/olympus/:path*", destination: "/games/olympus/:path*", permanent: true }];
+    return ["/olympus/:path*", "/games/olympus/:path*"].map((source) => (
+      { source, destination: "/games", permanent: false }
+    ));
   },
 };
 

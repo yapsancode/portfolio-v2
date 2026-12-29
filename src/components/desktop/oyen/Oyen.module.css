@@ -1,0 +1,32 @@
+/* Oyen walks on the wallpaper: behind the icons, the windows and Buddy's hand.
+   Nothing here takes a click. */
+.oyen, .bubble, .dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.oyen {
+  image-rendering: pixelated;
+  will-change: transform;
+}
+.bubble {
+  z-index: 6; /* in front of Buddy while he stands quietly */
+  padding: 3px 8px 4px;
+  background: #ffffe1;
+  color: #17162c;
+  font: 18px/1 var(--font-pixel);
+  font-variant-ligatures: none;
+  white-space: nowrap;
+  box-shadow: 0 -2px #17162c, 0 2px #17162c, -2px 0 #17162c, 2px 0 #17162c;
+}
+.bubble:empty { display: none; }
+/* Where a phone visitor tapped. */
+.dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #ff2a2a;
+  box-shadow: 0 0 0 2px #ff2a2a55, 0 0 8px 3px #ff2a2a66;
+}

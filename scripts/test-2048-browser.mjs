@@ -197,7 +197,7 @@ async function check(browser) {
     }
   }
   await page.getByRole("link", { name: "Back to Games" }).click();
-  await page.getByRole("button", { name: "Open olympus.exe" }).waitFor();
+  await page.getByRole("link", { name: "Open 2048.exe" }).waitFor();
   assert.deepEqual(errors, []);
   console.log("PASS shortcut, touch threshold before release, mute persistence, rapid input, visual board, mid-merge reload, reduced motion, restart, best and end states");
   await ctx.close();
@@ -273,7 +273,7 @@ async function storage(browser) {
   console.log("PASS damaged run, independent best and blocked storage");
 }
 async function isolation(browser) {
-  for (const route of ["/", "/games", "/games/olympus", "/games/2048"]) {
+  for (const route of ["/", "/games", "/games/2048"]) {
     const page = await browser.newPage();
     const inspected = [];
     page.on("response", response => {
@@ -291,11 +291,7 @@ async function isolation(browser) {
       await page.getByText("Games", { exact: true }).first().dblclick();
       await page.getByRole("link", { name: "Open 2048.exe" }).waitFor();
     }
-    if (route === "/games") await page.getByRole("button", { name: "Open olympus.exe" }).click();
-    if (route === "/games" || route === "/games/olympus") {
-      await page.getByRole("button", { name: "Play", exact: true }).click();
-      await page.locator("canvas").first().waitFor();
-    }
+    if (route === "/games") await page.getByRole("link", { name: "Open 2048.exe" }).waitFor();
     if (route === "/games/2048") await page.waitForSelector("[data-value]");
     await page.waitForLoadState("networkidle");
     const puzzle = (await Promise.all(inspected)).filter(Boolean).sort();

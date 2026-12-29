@@ -9,6 +9,7 @@
   font: 14px var(--font-content);
 }
 .window {
+  position: relative;
   width: min(100%, 462px);
   min-width: 0;
   margin: auto;
@@ -126,7 +127,7 @@
 .dialog h2 { margin-bottom: 6px; font: 30px/1 var(--font-pixel); }
 .actions { flex-wrap: wrap; gap: 8px; margin-top: 15px; }
 .actions a { font-size: 12px; }
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .workspace { padding: 11px 9px; }
   .header h1 { font-size: 59px; }
   .scores > div { min-width: 52px; padding-inline: 6px; }
@@ -141,3 +142,22 @@
   .controls { grid-column: 1; text-align: left; margin: 0; }
   .notice { grid-column: 1 / -1; }
 }
+/* Oyen sits at the right side of the window. He never takes a click. */
+.oyenSlot { display: contents; }
+.oyen { display: none; position: absolute; pointer-events: none; image-rendering: pixelated; }
+@media (min-width: 660px) and (min-height: 591px), (min-width: 800px) {
+  .oyen {
+    display: block; left: calc(100% - 10px); bottom: 10px; width: 96px; height: 88px;
+    /* A little shelf on the side of the window. */
+    background: linear-gradient(#fff 1px, var(--color-win-face) 1px 3px, #111 3px) 10px 100% / 74px 4px no-repeat;
+  }
+}
+/* The window is taller than a short laptop screen, so his shelf is higher up to stay in view. */
+@media (min-width: 660px) and (min-height: 591px) and (max-height: 681px) { .oyen { bottom: 130px; } }
+/* Phones have no room there, so he sits between the title and the score until the score needs the space. */
+@media (max-width: 659px) {
+  .oyenSlot { display: block; position: relative; flex: 1; align-self: stretch; min-width: 0; container-type: inline-size; }
+  .oyen { left: 50%; bottom: -8px; width: 72px; height: 66px; translate: -50%; }
+  @container (min-width: 60px) { .oyen { display: block; } }
+}
+@media (min-width: 560px) and (max-width: 659px) and (max-height: 590px) { .oyenSlot { display: none; } }

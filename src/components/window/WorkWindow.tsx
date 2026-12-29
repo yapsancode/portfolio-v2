@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
+import { MOBILE_QUERY } from "@/components/desktop/mobile";
 import PixelIcon from "@/components/desktop/PixelIcon";
 import { projects, workCategories, type Project } from "@/config/site";
 
@@ -27,11 +28,11 @@ function WorkItem({ autoFocus, className, onOpen, children }: {
       autoFocus={autoFocus}
       className={`group flex w-full select-none items-center border border-dotted border-transparent hover:border-win-navy focus:border-white focus:bg-win-navy focus:text-white focus:outline-none ${className}`}
       onClick={(event) => {
-        // Mouse clicks select via focus. Keyboard and touch open immediately.
+        // Double-click is for computers only, the same rule as the desktop icons.
+        // The screen decides first: some phones don't report a tap as touch.
         const input = event.nativeEvent;
-        const touch = "pointerType" in input
-          ? input.pointerType === "touch" || input.pointerType === "pen"
-          : window.matchMedia("(pointer: coarse)").matches;
+        const touch = window.matchMedia(MOBILE_QUERY).matches ||
+          ("pointerType" in input && (input.pointerType === "touch" || input.pointerType === "pen"));
         if (event.detail === 0 || touch) onOpen();
       }}
       onDoubleClick={onOpen}
