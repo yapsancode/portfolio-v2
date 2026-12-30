@@ -1,310 +1,76 @@
-.buddy {
-  --size: 3px;
-  --perch-x: 0px;
-  --perch-y: 0px;
-  --paper: #ffffdf;
+/* Buddy stands on the taskbar and Oyen roams the wallpaper, behind the icons and the windows.
+   One drawn pixel is --u, always a whole number of screen pixels. stage.ts sets it and moves the canvases. */
+.pair {
+  --u: 2px;
+  --edge: max(4vw, env(safe-area-inset-right));
+  --paper: var(--color-win-yellow);
   --ink: #17162c;
+  display: contents;
+}
+.layer, .meow, .dot {
   position: absolute;
-  z-index: 22;
+  left: 0;
+  top: 0;
+  z-index: 5;
   pointer-events: none;
-  right: max(4vw, env(safe-area-inset-right));
-  color: var(--ink);
-  font-family: var(--font-pixel);
 }
-
-/* The resting sprite stands on the taskbar, behind open windows. */
-.buddy[data-state="idle"] { z-index: 5; }
+.layer {
+  image-rendering: pixelated;
+  will-change: transform;
+}
+/* In an icon, Oyen is behind it and only his arm is in front. When it is dragged, all three are above the windows. */
+.paw { z-index: 11; }
+.oyen[data-lifted] { z-index: 24; }
+.paw[data-lifted] { z-index: 26; }
+/* The part of him that can be pressed: BOX in pair.ts. */
+.stand {
+  position: absolute;
+  right: var(--edge);
+  bottom: calc(36px + env(safe-area-inset-bottom));
+  z-index: 5;
+  width: calc(34 * var(--u));
+  height: calc(57 * var(--u));
+}
 .actor {
-  pointer-events: auto;
-  position: relative;
-  right: var(--perch-x);
-  bottom: var(--perch-y);
-  display: block;
-  width: calc(32 * var(--size));
-  height: calc(36 * var(--size));
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.actor:focus-visible { outline: 2px dotted white; }
-.actor:disabled { pointer-events: none; }
-.actor span { display: block; height: 100%; }
-.sprite {
-  width: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 0 10px #949cff44);
-}
-.eyes { transform-origin: 14px 15px; }
-.hand { transform-origin: 9px 25px; }
-[data-state="idle"] .hand, [data-mood="deadpan"] .hand { transform: rotate(-68deg); }
-[data-mood="worried"] .hand { transform: rotate(32deg); }
-/* Oyen sits at his side. The hand rests on the cat's head, or on his belly while he sleeps. */
-.buddy[data-hand] .hand { transform: translate(-1px, -6px) rotate(-32deg); }
-.buddy[data-hand="stroke"] .hand { transform: translate(-2px, -4px) rotate(-38deg); }
-.buddy[data-hand="belly"] .hand { transform: translate(-1px, 1px) rotate(-36deg); }
-
-/* Stepped corners and a tail cut from the same cream paper. */
-.balloon {
-  pointer-events: auto;
-  position: absolute;
-  right: -12px;
-  bottom: calc(100% + 22px + var(--perch-y));
-  width: min(310px, 94vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));
-  filter:
-    drop-shadow(2px 0 var(--ink)) drop-shadow(-2px 0 var(--ink))
-    drop-shadow(0 2px var(--ink)) drop-shadow(0 -2px var(--ink))
-    drop-shadow(4px 5px #0007);
-  transform-origin: 85% 100%;
-}
-.balloon::after {
-  content: "";
-  position: absolute;
-  right: calc(12px + 16 * var(--size) + var(--perch-x));
-  bottom: -17px;
-  width: 26px;
-  height: 18px;
-  background: var(--paper);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 21px 100%, 21px 14px, 16px 14px,
-    16px 10px, 11px 10px, 11px 6px, 6px 6px, 6px 3px, 0 3px);
-}
-.panel {
-  padding: 8px 12px 13px;
-  background: var(--paper);
-  max-height: calc(100dvh - 36px - 36 * var(--size) - 42px - var(--perch-y) - env(safe-area-inset-bottom) - env(safe-area-inset-top));
-  overflow: auto;
-  overscroll-behavior: contain;
-  clip-path: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
-    calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
-    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px),
-    calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px),
-    4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
-}
-.header {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding-left: 5px;
-  color: var(--color-win-navy);
-  font-size: 20px;
-  line-height: 1;
-}
-.star, .actor::before, .actor::after {
-  width: 15px;
-  height: 15px;
-  background: #ffa520;
-  clip-path: polygon(40% 0,60% 0,60% 20%,80% 20%,80% 40%,100% 40%,100% 60%,80% 60%,80% 80%,60% 80%,60% 100%,40% 100%,40% 80%,20% 80%,20% 60%,0 60%,0 40%,20% 40%,20% 20%,40% 20%);
-}
-.close {
-  display: grid;
-  place-items: center;
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
-  cursor: pointer;
-  color: var(--ink);
-}
-.close:hover, .close:focus-visible { background: #000080; color: white; }
-.panel p {
-  padding: 4px 5px 3px;
-  font-size: 22px;
-  line-height: 1.07;
-  text-wrap: pretty;
-}
-.studio {
-  display: block;
-  margin-top: 6px;
-  font-size: 17px;
-  line-height: 1.15;
-}
-.studio a {
-  color: var(--color-win-navy);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  white-space: nowrap;
-}
-.studio a:is(:hover, :focus-visible) { background: var(--color-win-navy); color: white; }
-.answers {
-  display: grid;
-  gap: 1px;
-  margin-top: 9px;
-  border-top: 1px dashed #95947c;
-  padding-top: 7px;
-}
-.answers > * {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 8px;
-  min-height: 32px;
-  color: var(--color-win-navy);
-  font-size: 19px;
-  line-height: 1.05;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.answers > *::before {
-  content: "";
-  width: 8px;
-  height: 12px;
-  flex: none;
-  background: currentColor;
-  clip-path: polygon(0 0,25% 0,25% 16%,50% 16%,50% 33%,75% 33%,75% 45%,100% 45%,100% 55%,75% 55%,75% 67%,50% 67%,50% 84%,25% 84%,25% 100%,0 100%);
-}
-.answers .back { color: #5a5962; }
-.back::before { transform: rotate(180deg); }
-.answers a::after {
-  content: "↗";
-  margin-left: auto;
-  font: 14px/1 var(--font-content);
-}
-.answers > *:focus-visible { color: white; background: var(--color-win-navy); }
-@media (hover: hover) {
-  .answers > *:hover { color: white; background: var(--color-win-navy); }
-}
-.answers > *:focus-visible, .close:focus-visible { outline: 1px dotted white; outline-offset: -3px; }
-
-@media (max-width: 640px), (max-height: 550px) {
-  .buddy { --size: 2px; right: max(26px, env(safe-area-inset-right)); }
-  .balloon { width: min(295px, 100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
-}
-@media (pointer: coarse) {
-  .answers > * { min-height: 44px; }
-  .close { width: 40px; height: 40px; }
-}
-/* On tall phones the desktop is one column wide. Perch on the marble
-   shoulder while talking, leaving the face and the taskbar in view. */
-@media (max-width: 639px) and (min-height: 640px) {
-  .buddy[data-state="open"] {
-    --perch-x: max(0px, 50vw - 10vh - 58px);
-    --perch-y: clamp(0px, 100dvh - 506px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 24.5vh);
-  }
-  .balloon { width: clamp(260px, 100vw - 104px, 295px); }
-  .panel { padding-inline: 10px; }
-  .panel p { font-size: 21px; }
-  .answers > * { font-size: 18px; padding-inline: 5px; gap: 7px; }
-}
-@media (max-height: 470px) and (min-width: 450px) {
-  .balloon {
-    width: min(358px, 100vw - 134px - env(safe-area-inset-left) - env(safe-area-inset-right));
-    bottom: 12px;
-    right: calc(100% + 22px);
-  }
-  .balloon::after { right: -20px; bottom: 24px; transform: rotate(-90deg); }
-  .panel {
-    max-height: calc(100dvh - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    padding: 5px 10px;
-  }
-  .panel p { font-size: 19px; padding-block: 0; }
-  .studio { margin-top: 1px; line-height: 1; }
-  .close { height: 30px; }
-  .answers { padding-top: 3px; margin-top: 3px; }
-  .answers > * { min-height: clamp(35px, 11dvh, 44px); }
-}
-
-/* A chip lifts from the shoulder, catches the light and resolves into
-   pixels. Separate the horizontal travel from gravity and the little hop. */
-.jump { --peak: calc(min(0px, var(--jump-y)) - min(10vh, 86px)); }
-.flight { position: relative; }
-.chip {
   position: absolute;
   inset: 0;
-  margin: auto;
-  width: 29%;
-  filter: drop-shadow(0 0 5px #ffcc6b);
-  opacity: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.actor:focus-visible { outline: 1px dotted white; outline-offset: 4px; }
+
+/* While he talks he comes to the front, and so does Oyen when he sits beside him. */
+.pair[data-talking] :is(.layer:not(.oyen, .paw), .oyen[data-beside], .stand) { z-index: 22; }
+
+/* A few words on a scrap of paper. */
+.word {
+  padding: 3px 8px 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 18px/1 var(--font-pixel);
+  font-variant-ligatures: none;
+  white-space: nowrap;
+  box-shadow: 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink);
+}
+.word:empty { display: none; }
+.his {
+  position: absolute;
+  right: calc(35 * var(--u));
+  bottom: calc(40 * var(--u));
+}
+.meow { z-index: 6; }
+.pair[data-talking] .meow { z-index: 23; }
+
+/* Where a phone visitor tapped. */
+.dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #ff2a2a;
+  box-shadow: 0 0 0 2px #ff2a2a55, 0 0 8px 3px #ff2a2a66;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .jump { animation: leap 1s 2s both; }
-  .flight { animation: travel 820ms 2s linear both; }
-  .chip { animation: spin 400ms 2s linear; }
-  .flight .sprite { animation: emerge 520ms 2.28s both; }
-  .flight::before, .flight::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 4px;
-    height: 4px;
-    box-shadow: -35px -18px #ffe980, 23px -40px #fcf2be, 45px 14px #ffb82b, -14px 38px #ffe05d;
-    animation: scatter 480ms 2.27s both;
-  }
-  .flight::after { rotate: 41deg; animation-delay: 2.34s; }
-  .balloon { animation: pop 180ms ease-out; }
-  .eyes { animation: blink 5s steps(1) infinite; }
-  [data-state="idle"] .actor { transition: bottom 360ms ease-in, right 360ms ease-out; }
-  [data-mood="happy"] .hand { animation: wave 1.1s; }
-  [data-state="idle"] .actor:is(:hover,:focus-visible) .hand { animation: wave 1.1s both; }
-  /* One stroke takes as long as STROKE in oyen/roam.ts, so his head follows the hand. */
-  .buddy[data-hand] .actor .hand, .buddy[data-hand] .actor:is(:hover,:focus-visible) .hand { animation: none; }
-  .buddy[data-hand="stroke"] .actor .hand, .buddy[data-hand="stroke"] .actor:is(:hover,:focus-visible) .hand { animation: pat 900ms steps(1) infinite; }
-  [data-mood="happy"] .actor::before, [data-mood="happy"] .actor::after {
-    content: "";
-    position: absolute;
-    left: -8px;
-    top: 15%;
-    background: #ffde72;
-    animation: twinkle 3s both infinite;
-  }
-  [data-mood="happy"] .actor::after { left: 97%; top: 55%; scale: .7; animation-delay: .35s; }
-}
-@keyframes travel {
-  from { transform: translateX(var(--jump-x)); }
-  to { transform: translateX(0); }
-}
-@keyframes leap {
-  0% { transform: translateY(var(--jump-y)); animation-timing-function: cubic-bezier(.33,.67,.67,1); }
-  29% { transform: translateY(var(--peak)); animation-timing-function: cubic-bezier(.33,0,.67,.33); }
-  82% { transform: translateY(0); animation-timing-function: ease-out; }
-  90% { transform: translateY(-10px); animation-timing-function: ease-in; }
-  100% { transform: translateY(0); }
-}
-/* On phones the landing spot is right above the chip. Toss it out to the
-   side so the transformation reads clearly against the night sky. */
-@media (max-width: 639px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
-  .flight { animation-name: toss; }
-}
-@keyframes toss {
-  from { transform: translateX(var(--jump-x)); animation-timing-function: ease-out; }
-  44% { transform: translateX(min(9vw, 44px)); animation-timing-function: ease-in; }
-  to { transform: translateX(0); }
-}
-@keyframes spin {
-  0% { opacity: 0; transform: rotate(-30deg) scale(.5); }
-  13%, 76% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(180deg) scale(1.2); }
-}
-@keyframes scatter {
-  0% { opacity: 0; scale: .1; }
-  25% { opacity: 1; }
-  100% { opacity: 0; scale: 1.6; }
-}
-@keyframes emerge {
-  0% { opacity: 0; transform: scale(.18) rotate(-24deg); filter: brightness(3); }
-  26% { opacity: 1; filter: brightness(1.7) drop-shadow(0 0 8px #ffc847); }
-  60% { transform: scale(1.05) rotate(9deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); }
-}
-@keyframes pop {
-  from { opacity: 0; transform: scale(.8); }
-  75% { transform: scale(1.03); }
-}
-@keyframes wave {
-  0%,100% { transform: rotate(0); }
-  25%,65% { transform: rotate(25deg); }
-  45%,85% { transform: rotate(-12deg); }
-}
-@keyframes pat {
-  0%, 100% { transform: translate(-1px, -4px) rotate(-34deg); }
-  25% { transform: translate(-3px, -4px) rotate(-40deg); }
-  50% { transform: translate(-2px, -6px) rotate(-34deg); }
-  75% { transform: translate(0, -6px) rotate(-28deg); }
-}
-@keyframes blink {
-  0%, 49%, 55% { transform: scaleY(1); }
-  46%, 52% { transform: scaleY(.3); }
-}
-@keyframes twinkle {
-  0%, 50%, 100% { transform: scale(0); }
-  25% { transform: scale(1) rotate(90deg); }
+@media (max-width: 640px), (max-height: 550px) {
+  .pair { --edge: max(18px, env(safe-area-inset-right)); }
 }

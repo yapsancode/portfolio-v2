@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { useState } from "react";
 import { photos, type Photo } from "@/config/site";
+import type { WindowContentProps } from "./windowRegistry";
 
 const PHOTOS_PATH = "C:\\isyraf\\photos";
 
-export default function PhotosWindow() {
+export default function PhotosWindow({ onOpenItem }: Pick<WindowContentProps, "onOpenItem">) {
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const address = selectedPhoto
     ? `${PHOTOS_PATH}\\${selectedPhoto.filename}`
@@ -62,7 +63,7 @@ export default function PhotosWindow() {
                 type="button"
                 aria-label={`Open ${photo.filename}`}
                 className="group flex min-w-0 flex-col items-center gap-1 border border-dotted border-transparent p-1 text-center hover:border-win-navy hover:bg-win-navy hover:text-white focus-visible:border-win-navy focus-visible:bg-win-navy focus-visible:text-white focus-visible:outline-none"
-                onClick={() => setSelectedPhoto(photo)}
+                onClick={() => { setSelectedPhoto(photo); onOpenItem(); }}
               >
                 <span className="bevel-out relative aspect-[4/3] w-full overflow-hidden bg-win-face p-1">
                   <Image

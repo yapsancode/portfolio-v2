@@ -7,7 +7,7 @@ const { createOyen } = loadTs("src/components/desktop/oyen/roam.ts");
 
 // A 1280 × 800 desktop with Buddy at the bottom right. The clock and the dice are fixed.
 const base = {
-  width: 1280, ground: 764, scale: 2, home: { x: 1128, y: 764 }, buddy: true, calm: false,
+  width: 1280, ground: 764, scale: 2, home: { x: 1128, y: 764 }, calm: false,
   buddyBox: { l: 1150, t: 656, r: 1229, b: 764 }, windows: [], icons: [],
 };
 const about = { l: 100, t: 60, r: 780, b: 620 };
@@ -27,12 +27,6 @@ test("Buddy pats him while nothing moves, then he naps", () => {
   run(90, (s) => moods.add(s.mood));
   assert.ok(moods.has("wash") && moods.has("sleep"), [...moods].join());
   assert.deepEqual([cat.state.x, cat.state.y], [1128, 764]);
-});
-
-test("Without Buddy he waits in his place", () => {
-  const { cat, run } = desktop({ buddy: false, buddyBox: null });
-  run(10, (_, v) => assert.equal(v.hand, null));
-  assert.equal(cat.state.atHome, true);
 });
 
 test("He chases a moving pointer, stops beside it and comes home for a pat", () => {
@@ -91,7 +85,7 @@ test("A quick pass over the wallpaper never costs him his pats", () => {
     cat.ignore(900, 790);
     let pats = 0;
     run(60, (_, v) => { if (v.hand === "stroke") pats++; });
-    assert.ok(pats > 60 * 10, `${seconds} s over the wallpaper: ${Math.round(pats / 60)} s of patting`);
+    assert.ok(pats > 60 * 5, `${seconds} s over the wallpaper: ${Math.round(pats / 60)} s of patting, but two pats are 5.4 s`);
   }
 });
 

@@ -17,8 +17,6 @@ import Buddy from "./buddy/Buddy";
 import Guardian from "./buddy/Guardian";
 import guardianStyles from "./buddy/Guardian.module.css";
 import { useBuddy } from "./buddy/useBuddy";
-import Oyen from "./oyen/Oyen";
-import type { Hand } from "./oyen/roam";
 
 /* ------------------------------------------------------------------ */
 /* Window state (single source of truth — see CLAUDE.md)               */
@@ -231,11 +229,13 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
   // "Shut Down..." in the Start menu: a full-screen goodbye until restart.
   const [shutDown, setShutDown] = useState(false);
 
-  const canSummon = !launch && !shutDown && state.activeId !== "games";
+  const buddy = useBuddy();
   const fullWindow = state.windows.some((w) => !w.minimized && (isMobile || w.maximized));
-  const buddy = useBuddy(canSummon, fullWindow || state.activeId === "contact");
-  // Oyen came back for a head pat.
-  const [hand, setHand] = useState<Hand | null>(null);
+  // A phone's window also covers the chat.
+  const noRoom = isMobile && fullWindow, chatOnTop = buddy.talking && !noRoom, closeChat = buddy.close;
+
+  // Oyen wants to see everything that is opened. A new object each time, so opening the same thing again counts too.
+  const [opened, setOpened] = useState<{ window: WindowId } | null>(null);
 
   const openWindow = (id: WindowId) => {
     if (isMobile) {
@@ -246,6 +246,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
       return;
     }
     dispatch({ type: "OPEN", id, rect: getDesktopRect(id) });
+    setOpened({ window: id });
   };
 
   // Give desktop visitors immediate context without covering the mobile desktop.
@@ -258,22 +259,23 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
     dispatch({ type: "OPEN", id: "about", rect: getDesktopRect("about") });
   }, [launch]);
 
-  // Escape closes the focused window.
+  // Escape closes the chat, then the focused window.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && state.activeId !== null) {
-        dispatch({ type: "CLOSE", id: state.activeId });
-      }
+      if (e.key !== "Escape") return;
+      if (chatOnTop) closeChat();
+      else if (state.activeId !== null) dispatch({ type: "CLOSE", id: state.activeId });
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [state.activeId]);
+  }, [state.activeId, chatOnTop, closeChat]);
 
   const renderWindow = (win: WindowState) => {
     const Content = windowRegistry[win.id];
     return (
       <Window
         key={win.id}
+        id={win.id}
         title={win.title}
         icon={windowDefaults[win.id].icon}
         x={win.x}
@@ -294,7 +296,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           dispatch({ type: "RESIZE", id: win.id, x, y, width, height })
         }
       >
-        <Content onOpenWindow={openWindow} />
+        <Content onOpenWindow={openWindow} onOpenItem={() => setOpened({ window: win.id })} />
       </Window>
     );
   };
@@ -338,7 +340,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
             preload
             className={`object-cover object-bottom ${guardianStyles.marble}`}
           />
-          <Guardian arriving={buddy.arriving} onDisturb={buddy.disturb} />
+          <Guardian onDisturb={buddy.disturb} />
         </div>
       </div>
 
@@ -383,21 +385,20 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
         </div>
       )}
 
-      {/* Buddy's cat comes first, so Buddy's hand can rest on his head. */}
-      {!shutDown && !fullWindow && (
-        <Oyen buddy={!!buddy.appearance && !buddy.arriving} onHand={setHand} />
-      )}
-      {buddy.appearance && (
+      {/* Buddy and Oyen, his cat */}
+      {!shutDown && (
         <Buddy
-          appearance={buddy.appearance}
-          hand={hand}
-          onLand={buddy.land}
-          onWake={buddy.wake}
+          talking={buddy.talking}
+          phone={isMobile}
+          hidden={fullWindow && !chatOnTop}
+          opened={opened}
+          onTalk={buddy.open}
           onClose={buddy.close}
-          disturbed={buddy.disturbed}
-          onReturn={buddy.resume}
+          calls={buddy.calls}
           step={buddy.step}
           setStep={buddy.setStep}
+          disturbed={buddy.disturbed}
+          onResume={buddy.resume}
           onWork={() => openWindow("work")}
         />
       )}
@@ -412,7 +413,13 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
         }))}
         onTaskClick={(id) => dispatch({ type: "TASK_CLICK", id })}
         onOpenIcon={openWindow}
-        onBuddy={canSummon ? buddy.summon : undefined}
+        note={!noRoom}
+        talking={buddy.talking}
+        onBuddy={(open) => {
+          if (!open) return buddy.close();
+          if (isMobile) dispatch({ type: "CLOSE_ALL" });
+          buddy.open();
+        }}
         onResetIcons={resetIcons}
         onShutDown={() => setShutDown(true)}
       />

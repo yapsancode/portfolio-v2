@@ -8,18 +8,20 @@
 
 type Point = [number, number];
 type Mask = Uint8Array;
-type Pixels = (string | 0)[];
+/** `head` is the middle of the top row of his head, for a hand to rest on. */
+type Pixels = (string | 0)[] & { head?: Point };
 type Pattern = (x: number, y: number, top: number, bottom: number) => string | null | undefined;
 type Paint = { base?: string; light?: string; dark?: string; crease?: string | null; pattern?: Pattern; shade?: number };
-type Ears = "up" | "perk" | "flat";
-type Eyes = "open" | "half" | "wide" | "angry" | "shut" | "line" | "happy" | "tight";
+type Ears = "up" | "perk" | "flat" | "wind";
+type Eyes = "open" | "half" | "wide" | "angry" | "shut" | "line" | "happy" | "tight" | "peep";
 type Mouth = "shut" | "smug" | "flat" | "small" | "yawn";
 type Face = {
   ears?: Ears; eyes?: Eyes; mouth?: Mouth; gx?: number; gy?: number; fx?: number; fy?: number;
   back?: boolean; lean?: number; blush?: boolean; tongue?: boolean;
 };
 type Paw = { side: number; x: number; y: number; sx: number; sy: number; behind?: boolean };
-type Sit = { tail?: number; face?: Face; paw?: Paw | null; dip?: number; lean?: number };
+/** `busy`: the side of the front leg that is not under him. */
+type Sit = { tail?: number | Point[]; face?: Face; paw?: Paw | null; busy?: number; dip?: number; lean?: number };
 type Rig = {
   hip: Point; chest: Point; head: Point; legs: Point[]; tail: [number, number, number][];
   face?: Face; shake?: number; arch?: number; low?: boolean;
@@ -30,14 +32,14 @@ type Toward = { up: number; front: Point[]; hind: Point[] };
 /** The drawn directions. Mirror a frame for the three that face left. */
 export type Heading = "E" | "SE" | "S" | "NE" | "N";
 export type OyenMove = "run" | "crouch" | "pounce" | "skid";
-export type OyenPose = "sit" | "blink" | "notice" | "proud" | "yawn" | "wash" | "bat" | "love" | "petted" | "huff" | "sleep";
+export type OyenPose = "sit" | "blink" | "notice" | "proud" | "yawn" | "wash" | "bat" | "love" | "petted" | "huff" | "sleep" | "ride" | "lean" | "elbow" | "flat";
 
 const GW = 48, GH = 44, OX = 24, OY = 40;
 /** Grid size, and the grid point that stands on the ground. */
 export const OYEN = { width: GW, height: GH, footX: OX + 0.5, footY: OY + 1 } as const;
 /** How many frames each action has. */
 export const OYEN_FRAMES: Record<OyenMove | OyenPose, number> = {
-  run: 6, crouch: 2, pounce: 2, skid: 2, sleep: 2, yawn: 3, wash: 6, bat: 2, sit: 4, blink: 4, notice: 1, proud: 4, love: 4, petted: 2, huff: 2,
+  run: 6, crouch: 2, pounce: 2, skid: 2, sleep: 2, yawn: 3, wash: 6, bat: 2, sit: 4, blink: 4, notice: 1, proud: 4, love: 4, petted: 2, huff: 2, ride: 11, lean: 10, elbow: 3, flat: 5,
 };
 
 const P = { line: '#3d1604', crease: '#a34608', base: '#f58a1f', light: '#ffab45', dark: '#d96c10', mark: '#b9500a',
@@ -123,6 +125,7 @@ const EARS: Record<Ears, string[]> = {
   up: ['.o....', '.oo...', '.oao..', 'oaaoo.', 'oooooo'],
   perk: ['.o....', '.oo...', '.oao..', '.oaao.', 'oaaaoo', 'oooooo'],
   flat: ['......', 'oo....', 'oaaoo.', '.oaaoo', '..oooo'],
+  wind: ['ooo......', '.oaooo...', '..oaaaoo.', '...ooooo.'], // blown back, both the same way
 };
 
 /* ---- the head: the part that has to be cute ---- */
@@ -130,18 +133,19 @@ function drawHead(px: Pixels, x: number, top: number, o: Face = {}) {
   const hw = (HEAD_WIDTH - 1) / 2, H = HEAD_IN.length;
   const { ears = 'up', eyes = 'open', gx = 0, gy = 0, fx = 0, fy = 0, mouth = 'shut', back = false, lean = 0, blush = false, tongue = false } = o;
   x = Math.round(x); top = Math.round(top);
+  px.head = [x, top];
 
   // ears
-  const stamp = EARS[ears], eh = stamp.length;
-  for (const side of [-1, 1]) for (let r = 0; r < eh; r++) for (let c = 0; c < 6; c++) {
+  const stamp = EARS[ears], eh = stamp.length, wind = ears === 'wind';
+  for (const side of [-1, 1]) for (let r = 0; r < eh; r++) for (let c = 0; c < stamp[r].length; c++) {
     const ch = stamp[r][c];
     if (ch === '.') continue;
-    const out = ears === 'flat' ? 2 : 0;
+    const out = ears === 'flat' ? 2 : wind ? 7 : 0;
     let ex = -hw + 1 + c - out;
-    if (side > 0) ex = -ex;
-    const ey = top - eh + 2 + r + (ears === 'flat' ? 1 : 0);
+    if (side > 0) ex = wind ? ex + 7 : -ex;
+    const ey = top - eh + 2 + r + (ears === 'flat' ? 1 : wind ? (side < 0 ? 3 : -1) : 0);
     const slide = Math.round(lean * (eh - 1 - r) / 2);
-    if (side < 0 && ears !== 'flat' && r === eh - 4 && c === 1) continue; // his torn ear
+    if (side < 0 && ears !== 'flat' && !wind && r === eh - 4 && c === 1) continue; // his torn ear
     dot(px, x + ex + slide + Math.sign(fx) * (Math.abs(fx) > 1 ? 1 : 0), ey, ch === 'a' && !back ? P.ear : back && ch === 'a' ? P.dark : P.base);
   }
 
@@ -188,7 +192,7 @@ function drawHead(px: Pixels, x: number, top: number, o: Face = {}) {
 function drawEye(on: (x: number, y: number, c: string) => void, x: number, y: number, s: number, state: Eyes, gx: number, gy: number) {
   const put = (rows: string[], ox: number, oy: number) => rows.forEach((row, r) => [...row].forEach((ch, k) => { if (ch === 'k') on(x + ox + k, y + oy + r, P.pupil); }));
   if (state === 'shut') return put(['k..k', '.kk.'], s < 0 ? -2 : -1, 0);
-  if (state === 'line') return put(['kkk'], -1, 1);
+  if (state === 'line' || (state === 'peep' && s < 0)) return put(['kkk'], -1, 1);
   if (state === 'happy') return put(['.kk.', 'k..k'], s < 0 ? -2 : -1, 0);
   if (state === 'tight') return put(s < 0 ? ['k..', '.kk', 'k..'] : ['..k', 'kk.', '..k'], -1, -1);
   // Heavy lids. He has seen everything.
@@ -235,9 +239,9 @@ const SIT_TAILS: Point[][] = [ // short and kinked, never still
 ];
 
 function drawSit(px: Pixels, o: Sit = {}) {
-  const { tail = 0, face = {}, paw = null, dip = 0, lean = 0 } = o;
+  const { tail = 0, face = {}, paw = null, busy = paw?.side, dip = 0, lean = 0 } = o;
   const T = 6, top = -(HEAD_LIFT - 1);
-  drawTail(px, SIT_TAILS[tail]);
+  drawTail(px, typeof tail === 'number' ? SIT_TAILS[tail] : tail);
   // back and haunches
   const body = newMask();
   ell(body, 0, -4.5, T + 0.5, 4.5);
@@ -256,7 +260,7 @@ function drawSit(px: Pixels, o: Sit = {}) {
   }
   // front legs
   for (const s of [-1, 1]) {
-    if (paw && paw.side === s) continue;
+    if (busy === s) continue;
     const g = 2, l = newMask();
     box(l, s * g - 1, top + 6, s * g + 1, 0);
     paint(px, l, { shade: 0, light: P.base, pattern: (x, y) => (y >= -1 ? (y === 0 ? P.softDark : P.soft) : null) });
@@ -286,6 +290,56 @@ function drawSleep(px: Pixels, f: number) {
     dot(px, x1, -12 - lift - (lift ? b : 0), P.pink);
   }
   drawHead(px, -9, -11, { ears: 'flat', eyes: 'happy', mouth: b ? 'small' : 'shut', fy: -1, fx: 1 });
+}
+
+/* ---- in a folder, or behind any other icon, which hides the lower half of him. Or beside it, with one arm on it. His tail is at the back. ---- */
+const BACK_TAILS = SIT_TAILS.map((tail) => tail.map(([x, y]): Point => [-x, y - 1]));
+const IN_THE_WIND: Point[][] = [[[-4, -5], [-9, -6], [-13, -5], [-18, -6]], [[-4, -5], [-9, -5], [-13, -7], [-18, -5]]];
+const RIDE: (Face & { tail: Point[] | null })[] = [
+  ...BACK_TAILS.map((tail) => ({ tail })), // parked, with his tail going
+  { tail: BACK_TAILS[0], eyes: 'line' },
+  ...IN_THE_WIND.map((tail) => ({ tail, ears: 'wind' as const, eyes: 'shut' as const })), // the best part
+  { tail: [[-5, -4], [-9, -5], [-10, -10], [-10, -15]], ears: 'perk', eyes: 'wide', mouth: 'small', fx: 0, gx: 0 }, // somebody opens it
+  ...[0, 1].map((f) => ({ tail: BACK_TAILS[f], eyes: 'happy' as const, mouth: 'shut' as const, blush: true })), // stroked
+  { tail: null }, // on his way up: only his head, or the rest would hang out below
+];
+function drawRide(px: Pixels, f: number, beside: boolean) {
+  const { tail, ...look } = RIDE[f], face: Face = { eyes: 'half', mouth: 'smug', fx: 3, gx: 1, ...look };
+  if (beside && tail) drawSit(px, { tail, face, busy: 1 });
+  else {
+    if (tail) {
+      const bib = ell(newMask(), 1, -8, 3, 4);
+      drawTail(px, tail);
+      paint(px, ell(newMask(), 0, -6, 5, 6), { pattern: (x, y) => (inGrid(OX + x, OY + y) && bib[idx(OX + x, OY + y)] ? P.soft : null) });
+    }
+    drawHead(px, 0, -HEAD_LIFT - HEAD_IN.length + 1, face);
+  }
+  if (face.ears === 'wind') px.head = [px.head![0] - 3, px.head![1]]; // behind the ear that lies on his head
+}
+/** One arm over the side, like a man who has a driver. The edge it lies on is ELBOW_UP above the ground, because it hangs down from there. */
+export const ELBOW_UP = 10;
+const ELBOW = [
+  ['.olo..', 'oollo.', 'oommo.', '.oooo.', '.oooo.', '.ommo.', '.oooo.', '.ssss.', '.ssss.', '.SsSs.'], // hanging
+  ['.olo...', 'oollo..', 'oommoo.', '.ooooo.', '..oomoo', '...ooss', '....sss', '....SsS'], // lifted, for a tap
+  ['...olo', '..ollo', '.oommo', '.oooo.', 'oooo..', 'ommo..', 'ooo...', 'sss...', 'SsS...'], // in the wind
+];
+const LETTERS: Record<string, string> = { o: P.base, l: P.light, d: P.dark, m: P.mark, s: P.soft, S: P.softDark, p: P.pink };
+function stamp(px: Pixels, rows: string[], x: number, y: number) {
+  rows.forEach((row, r) => [...row].forEach((letter, c) => { if (letter !== '.') dot(px, x + c, y + r, LETTERS[letter]); }));
+}
+
+/** Flat on the floor, chin down. If he can't see you, you can't see him. */
+function drawFlat(px: Pixels, f: number) {
+  const pull = f === 4 ? 1 : 0, crawl = f > 2;
+  drawTail(px, [[12, -2], [15, -1], [18, -1], [20, -1]]);
+  const hind = (x: number, lift: number) => paint(px, limb(newMask(), x, -2, x + 5, -lift, 1.6, 1), { shade: 0, pattern: (a) => (a > x + 3 ? P.soft : null) });
+  hind(10 - pull, 0);
+  const m = ell(newMask(), 4, -3, 10, 3.2);
+  paint(px, m, { pattern: (x, y, top) => (top < 4 && (x + 40) % 4 === 0 ? P.mark : null) });
+  const paw = (x0: number, x1: number) => paint(px, limb(newMask(), x0, -1, x1, 0, 1, 1), { shade: 0, pattern: (a) => (Math.abs(a - x1) < 2 ? P.soft : null) });
+  paw(-14, crawl ? -21 + pull * 3 : -19);
+  drawHead(px, -8, -11, { ears: 'flat', eyes: (['wide', 'line', 'peep', 'line', 'line'] as const)[f], mouth: f ? 'flat' : 'small', gx: 0, fy: 1 });
+  paw(1, crawl ? 6 - pull * 3 : 5);
 }
 
 /* ---- moving poses: a tiny 3D skeleton, so one run works in every direction ----
@@ -436,7 +490,7 @@ function drawMove(px: Pixels, name: OyenMove, f: number, dir: Heading) {
     tail: [[-2, 0, 2], [-3, 0, 6], [-1, 0, 9], [-3, 0, 12]], face: { ears: 'perk', eyes: 'wide', mouth: 'small', lean: dir === 'S' ? 0 : 0.6 } });
 }
 
-const LOOKS: Record<Exclude<OyenPose, "sleep">, (f: number, gx: number, gy: number) => Sit> = {
+const LOOKS: Record<Exclude<OyenPose, "sleep" | "ride" | "lean" | "elbow" | "flat">, (f: number, gx: number, gy: number) => Sit> = {
   sit: (f, gx, gy) => ({ tail: f % 4, face: { eyes: 'half', mouth: 'smug', gx, gy, fx: gx * 2, fy: gy } }),
   blink: (f, gx, gy) => ({ tail: f % 4, face: { eyes: 'line', mouth: 'smug', fx: gx * 2, fy: gy } }),
   notice: (f, gx, gy) => ({ tail: 2, dip: -1, face: { ears: 'perk', eyes: 'wide', gx, gy, fx: gx * 2, fy: gy } }),
@@ -457,19 +511,29 @@ const LOOKS: Record<Exclude<OyenPose, "sleep">, (f: number, gx: number, gy: numb
 };
 
 const isMove = (name: OyenMove | OyenPose): name is OyenMove => name === "run" || name === "crouch" || name === "pounce" || name === "skid";
-const cache = new Map<string, HTMLCanvasElement>();
+const cache = new Map<string, { canvas: HTMLCanvasElement; head: Point }>();
 
 /**
  * One frame of Oyen as a small canvas. Frames are drawn once and kept.
  * `dir` matters for moves only. `gx` and `gy` (-1, 0 or 1) say where he looks when he sits.
  */
 export function oyenFrame(name: OyenMove | OyenPose, f = 0, dir: Heading = "S", gx = 0, gy = 0): HTMLCanvasElement {
+  return frame(name, f, dir, gx, gy).canvas;
+}
+/** The middle of the top row of his head in that frame. (0,0) is the ground between his paws. */
+export function oyenHead(name: OyenMove | OyenPose, f = 0, dir: Heading = "S", gx = 0, gy = 0): Point {
+  return frame(name, f, dir, gx, gy).head;
+}
+function frame(name: OyenMove | OyenPose, f: number, dir: Heading, gx: number, gy: number) {
   f = ((Math.floor(f) % OYEN_FRAMES[name]) + OYEN_FRAMES[name]) % OYEN_FRAMES[name];
   const key = `${name}|${f}|${dir}|${gx}|${gy}`;
   const ready = cache.get(key);
   if (ready) return ready;
   const px: Pixels = new Array(GW * GH).fill(0);
   if (name === "sleep") drawSleep(px, f);
+  else if (name === "flat") drawFlat(px, f);
+  else if (name === "ride" || name === "lean") drawRide(px, f, name === "lean");
+  else if (name === "elbow") stamp(px, ELBOW[f], 3, -1 - ELBOW_UP);
   else if (isMove(name)) drawMove(px, name, f, dir);
   else drawSit(px, LOOKS[name](f, gx, gy));
   outline(px, P.line);
@@ -482,8 +546,9 @@ export function oyenFrame(name: OyenMove | OyenPose, f = 0, dir: Heading = "S", 
     g.fillStyle = colour;
     g.fillRect(i % GW, Math.floor(i / GW), 1, 1);
   });
-  cache.set(key, canvas);
-  return canvas;
+  const made = { canvas, head: px.head! };
+  cache.set(key, made);
+  return made;
 }
 
 /** Draws a frame with his paws on (x, y), `scale` screen pixels to each drawn pixel. */

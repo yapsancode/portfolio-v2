@@ -5,6 +5,7 @@ import { Rnd } from "react-rnd";
 import PixelIcon, { type PixelIconName } from "@/components/desktop/PixelIcon";
 
 export type WindowProps = {
+  id: string;
   title: string;
   /** Small icon shown at the left of the title bar. */
   icon: PixelIconName;
@@ -56,6 +57,7 @@ function CloseGlyph() {
 }
 
 export default function Window({
+  id,
   title,
   icon,
   x,
@@ -172,6 +174,7 @@ export default function Window({
       }}
     >
       <section
+        data-window={id}
         aria-label={title}
         className={`win-window bevel-out window-pop flex h-full w-full flex-col${active ? "" : " brightness-[0.98]"}`}
         onMouseDown={onFocus}
