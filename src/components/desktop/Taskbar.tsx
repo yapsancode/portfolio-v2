@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { buddy } from "@/config/buddy";
 import type { WindowId } from "@/config/site";
 import MusicTray from "./MusicTray";
 import PixelIcon, { type PixelIconName } from "./PixelIcon";
@@ -20,7 +21,12 @@ export type TaskbarProps = {
   windows: TaskbarWindow[];
   onTaskClick: (id: WindowId) => void;
   onOpenIcon: (id: WindowId) => void;
-  onBuddy?: () => void;
+  /** Buddy's note is there. A phone has no room for it while a window is open. */
+  note: boolean;
+  /** The chat with Buddy is open. */
+  talking: boolean;
+  /** Opens or closes that chat. */
+  onBuddy: (open: boolean) => void;
   onResetIcons: () => void;
   onShutDown: () => void;
 };
@@ -48,6 +54,8 @@ export default function Taskbar({
   windows,
   onTaskClick,
   onOpenIcon,
+  note,
+  talking,
   onBuddy,
   onResetIcons,
   onShutDown,
@@ -67,7 +75,7 @@ export default function Taskbar({
             if (restoreFocus) startButtonRef.current?.focus();
           }}
           onOpenWindow={onOpenIcon}
-          onBuddy={onBuddy}
+          onBuddy={() => onBuddy(true)}
           onResetIcons={onResetIcons}
           onShutDown={onShutDown}
         />
@@ -101,8 +109,14 @@ export default function Taskbar({
         </button>
       ))}
 
+      {note && (
+        <button type="button" className="taskbar-note" lang="ms" aria-expanded={talking} onClick={(e) => { if (e.detail < 2) onBuddy(!talking); }}>
+          {`${buddy.note[0]} `}<span>{buddy.note[1]}</span>
+        </button>
+      )}
+
       {/* Tray: music + clock */}
-      <div className="bevel-well ml-auto flex h-full shrink-0 items-center">
+      <div className={`bevel-well flex h-full shrink-0 items-center${note ? "" : " ml-auto"}`}>
         <MusicTray onOpen={() => onOpenIcon("music")} />
         <Clock />
       </div>

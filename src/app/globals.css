@@ -286,6 +286,44 @@ body {
     inset 2px 2px var(--color-win-shadow);
 }
 
+/* Buddy's note, stuck on the taskbar next to the clock. */
+.taskbar-note {
+  position: relative;
+  flex: none;
+  align-self: center;
+  height: 24px;
+  margin: 0 5px 0 auto;
+  padding: 0 10px;
+  background: var(--color-win-yellow);
+  color: #17162c;
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px #17162c, 2px 2px 0 1px #0004;
+}
+
+/* The paper is small, but the whole height of the taskbar can be pressed. */
+.taskbar-note::after {
+  position: absolute;
+  inset: -6px 0;
+  content: "";
+}
+
+.taskbar-note:hover,
+.taskbar-note:focus-visible {
+  background: #fff;
+  outline: 1px dotted #17162c;
+  outline-offset: -4px;
+}
+
+@media (max-width: 379px) {
+  .taskbar-note span {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Start menu                                                          */
 /* ------------------------------------------------------------------ */

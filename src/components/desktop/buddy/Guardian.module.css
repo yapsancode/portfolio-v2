@@ -4,8 +4,11 @@
     drop-shadow(-1px -1px 1px #c8deff66) drop-shadow(0 -4px 13px #747fff52);
 }
 
-.light, .stone { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stone {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: auto;
   touch-action: manipulation;
   cursor: pointer;
@@ -39,53 +42,6 @@
 }
 .stone:active::before, .stone:focus-visible::before { opacity: 1; }
 .stone:focus-visible { background: #ffdc7130; }
-
-.light { pointer-events: none; }
-.eye, .spark, .veins { opacity: 0; }
-.eye, .spark { filter: drop-shadow(0 0 5px #ffda66) drop-shadow(0 0 14px #ff9200); }
-.spark { transform-origin: 530px 356px; }
-.flakes path { opacity: 0; transform-origin: 530px 356px; }
-.veins {
-  fill: none;
-  stroke: #ffec9d;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 2px #d87500) drop-shadow(0 0 5px #ffab0f);
-}
-.veins path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-.veins path:first-child { stroke: #fffad1; stroke-width: 3.5; }
 @media (prefers-reduced-motion: no-preference) {
   .stone:not(:active)::before { transition: opacity 420ms; }
-  .eye { animation: awaken 3s ease-in-out; }
-  .veins { animation: fade 3s linear; }
-  .veins path { animation: trace 230ms linear forwards; }
-  .veins path:first-child { animation-duration: 1s; }
-  .spark { animation: glint 540ms 1.86s ease-out; }
-  .flakes path { animation: flake 470ms 2s linear; }
-  .flakes path:nth-child(2) { animation-duration: 580ms; --throw: -53px; }
-  .flakes path:nth-child(3) { animation-duration: 370ms; --throw: 119px; }
-}
-@keyframes awaken {
-  0%, 92% { opacity: 0; }
-  32%, 56% { opacity: 1; }
-}
-@keyframes fade {
-  30%, 100% { opacity: 0; }
-  34%, 72% { opacity: 1; }
-}
-@keyframes trace { to { stroke-dashoffset: 0; } }
-@keyframes glint {
-  0%, 100% { opacity: 0; scale: 0; }
-  28% { opacity: 1; scale: 1; }
-}
-@keyframes flake {
-  from { opacity: 1; translate: 0; transform: translateY(0) rotate(0deg); }
-  20% { transform: translateY(-31px) rotate(38deg); }
-  40% { opacity: 1; transform: translateY(-42px) rotate(76deg); }
-  60% { transform: translateY(-36px) rotate(114deg); }
-  80% { transform: translateY(-12px) rotate(152deg); }
-  to { opacity: 0; translate: var(--throw, 76px); transform: translateY(29px) rotate(190deg); }
 }

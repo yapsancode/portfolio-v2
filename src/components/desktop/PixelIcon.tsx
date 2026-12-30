@@ -1,4 +1,12 @@
 import type { ReactNode } from "react";
+import { MARBLE } from "./buddy/sprites";
+
+/** Rows of letters in Buddy's marble colours. One letter is one pixel. */
+function marble(rows: string[]) {
+  return Object.entries(MARBLE).map(([letter, fill]) => (
+    <path key={letter} fill={fill} d={rows.flatMap((row, y) => [...row].map((c, x) => (c === letter ? `M${x} ${y}h1v1h-1z` : ""))).join("")} />
+  ));
+}
 
 /**
  * Hand-drawn pixel icons on a 16x16 grid. shape-rendering: crispEdges
@@ -125,17 +133,25 @@ const ICONS = {
       <rect x="10" y="5" width="1" height="1" fill="#fff" />
     </>
   ),
-  /** Buddy's curls and laurel wreath, in miniature for the Start menu. */
-  buddy: (
-    <>
-      <path fill="#25253f" d="M5 1h6v1h2v2h2v6h-2v2h-2v1H5v-1H3v-2H1V4h2V2h2zM4 13h8v1h1v2H3v-2h1z" />
-      <path fill="#a3a7c0" d="M5 2h6v1h2v2h1v4h-2v2h-2v1H5v-1H4V9H2V5h1V3h2zM5 13h6v1h1v1H4v-1h1z" />
-      <path fill="white" d="M5 2h3v2H6v1H3V4h2zM9 3h2v1h1v1H9zM5 6h2V5h1v1h3v4H9v1H5zM6 13h3v1H6z" />
-      <path fill="#25253f" d="M5 7h1v2H5zM9 7h1v2H9zM7 10h2v1H7z" />
-      <path fill="#a55d10" d="M1 5h2v2H1zM11 7h2V5h2v3h-4zM9 13h2v2H9z" />
-      <path fill="#ffdf4d" d="M1 4h2v2H1zM11 6h2V4h2v2h-2v1h-2zM9 13h1v1H9z" />
-    </>
-  ),
+  /** Buddy with his cheek on his fist, for the Start menu. */
+  buddy: marble([
+    "....ooo.oooo....",
+    "..oowwlowwlmoo..",
+    ".owwlkmwlkmwlmo.",
+    ".owlkkmlkkmlkmdo",
+    ".olmklwwmklwwmdo",
+    "..okklkkmklkkmdo",
+    "..owwwwwwllmkmo.",
+    "..okkwwmkkkklko.",
+    "..owowwmwoollmo.",
+    ".olwwwmdmmlllo..",
+    ".owwwmmdllllooo.",
+    ".oodddllllllolwo",
+    "..owlllllllowdwo",
+    "..okkkkkllmowdwo",
+    "...olllllmmowwwo",
+    "....ooooooolwwwo",
+  ]),
   /** Four-pane logo — the Start button and the boot screen. */
   logo: (
     <>

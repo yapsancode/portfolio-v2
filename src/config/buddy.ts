@@ -2,15 +2,21 @@
 const whatsappNumber = "601133506561";
 
 export const buddy = {
-  greeting: "Eh, masih kat sini? Nak buat website sendiri ke?",
-  disturbed: "Weh, jangan kacau bapak aku. Nanti dia bangun.",
-  studio: { invite: "Ada bisnes? Jom ke", domain: "iidevstudio.com" },
-  called: [
+  /** The paper note on the taskbar. A narrow phone only has room for the first half. */
+  note: ["Nak website?", "Tanya aku."],
+  /** What he says when his hand has gone off with Oyen. */
+  word: "Wireless.",
+  /** How he starts the chat, one line each time. */
+  hello: [
+    "Sorry, tangan kiri. Yang kanan tengah kerja.",
+    "Kau perasan tak, patung lama semua takde tangan? Semua bela kucing.",
     "Ha, panggil aku ke? Nak buat website macam ni jugak?",
     "Eh, jumpa lagi. Dah dapat idea ke?",
     "Asyik klik aku je. Nak aku masuk website kau sekali ke?",
-    "Patung besar tu jaga game. Aku jaga bab website. Nak tanya apa?",
   ],
+  handOut: "Sorry, tangan kanan outstation.",
+  disturbed: "Weh, jangan kacau bapak aku. Nanti dia bangun.",
+  studio: { invite: "Ada bisnes? Jom ke", domain: "iidevstudio.com" },
   choices: [
     ["Nak website sendiri", "website"],
     ["Berapa harga?", "price"],
@@ -48,6 +54,7 @@ export const buddy = {
     },
   },
   whatsapp: "Jom sembang kat WhatsApp",
+  whoAnswers: "Bos aku yang balas. Dia ada dua tangan.",
   work: "Nak tengok hasil kerja dulu",
   later: "Nanti aku fikir dulu",
   goodbye: {

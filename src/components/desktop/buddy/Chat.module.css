@@ -1,0 +1,106 @@
+/* A sheet of the same paper as his note, with a tail that points at his head. */
+.chat {
+  /* How far it reaches past Buddy, but never closer than 10px to the edge of the screen. */
+  --past: min(32px, var(--edge) - max(10px, env(safe-area-inset-right)));
+  position: absolute;
+  right: calc(-1 * var(--past));
+  bottom: calc(100% + 16px);
+  width: min(312px, 100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  box-shadow: 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink), 4px 6px #0007;
+}
+/* A drawing, because a clipped box gets soft edges. Its colours are --ink and --paper. */
+.chat::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--past) + 21 * var(--u) - 7px);
+  bottom: -14px;
+  width: 14px;
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%2317162c' d='M0 0h7v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1z'/%3E%3Cpath fill='%23ffffe1' d='M1 0h5v1h-1v1h-1v1h-1v1h-1v1h-1z'/%3E%3C/svg%3E");
+}
+.panel {
+  position: relative;
+  max-height: calc(100dvh - 60px - 57 * var(--u) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.panel p {
+  margin-right: 30px;
+  font-size: 22px;
+  line-height: 1.08;
+  text-wrap: pretty;
+  outline: none;
+}
+.studio {
+  display: block;
+  margin-top: 6px;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.studio a {
+  color: var(--color-win-navy);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.shut {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #17162c66;
+}
+.answers > * {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 8px 5px;
+  border: 1px solid var(--ink);
+  background: white;
+  font-size: 18px;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.answers .wide { grid-column: 1 / -1; }
+.answers small { margin-top: 2px; font-size: 16px; }
+.answers > *:focus-visible, .shut:focus-visible, .studio a:focus-visible { background: var(--color-win-navy); color: white; outline: none; }
+@media (hover: hover) {
+  .answers > *:hover, .shut:hover, .studio a:hover { background: var(--color-win-navy); color: white; }
+}
+@media (pointer: coarse) {
+  .answers > * { min-height: 44px; }
+  .shut { width: 44px; height: 44px; }
+}
+
+/* A phone on its side has no room above him, and neither has a page zoomed in to 300%. So the sheet lies to the left of Oyen. */
+@media (max-height: 470px) and (min-width: 420px) {
+  .chat {
+    right: calc(100% + 31 * var(--u));
+    bottom: 10px;
+    width: min(358px, 100vw - 100% - 31 * var(--u) - var(--edge) - 10px - env(safe-area-inset-left));
+  }
+  .chat::after {
+    right: -14px;
+    bottom: calc(43 * var(--u) - 10px);
+    transform: rotate(-90deg);
+  }
+  .panel { max-height: calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}

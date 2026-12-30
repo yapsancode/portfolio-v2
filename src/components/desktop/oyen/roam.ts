@@ -3,7 +3,7 @@
  * and overshoots. When it rests, he trots back to Buddy for a head pat.
  *
  * There are no browser APIs in here, so scripts/oyen.test.mjs can run him with
- * a fixed clock. Oyen.tsx measures the desktop and draws him.
+ * a fixed clock. buddy/pair.ts puts him and Buddy together on one desktop.
  */
 import type { Heading, OyenMove, OyenPose } from "@/lib/oyen/sprites";
 
@@ -17,29 +17,31 @@ export type World = {
   scale: number;
   /** His place next to Buddy. */
   home: Spot;
-  /** Buddy is standing there with a hand free. */
-  buddy: boolean;
   /** Things in front of him. He never settles behind one. */
   windows: Box[];
   /** Things he should not stand on: Buddy, then icons if he can help it. */
-  buddyBox: Box | null;
+  buddyBox: Box;
   icons: Box[];
   /** Reduced motion. He stays home and does not chase. */
   calm: boolean;
 };
 
-type Mood = OyenMove | "idle" | "watch" | "notice" | "proud" | "bat" | "tired" | "wash" | "yawn" | "sleep" | "love" | "huff" | "petted";
+export type Mood = OyenMove | "idle" | "watch" | "notice" | "proud" | "bat" | "tired" | "wash" | "yawn" | "sleep" | "love" | "huff" | "petted";
 export type Bit = { kind: "heart" | "z" | "dust"; x: number; y: number; vx: number; vy: number; t: number; life: number };
 /** What Buddy's hand does while Oyen is beside him. */
 export type Hand = "stroke" | "head" | "belly";
 export type View = {
   x: number; y: number; z: number; flip: boolean; hand: Hand | null; startled: number | null; say: string; bits: Bit[];
+  /** What he is up to, and for how many seconds already. */
+  mood: Mood; t: number;
   name: OyenMove | OyenPose; f: number; dir: Heading; gx: number; gy: number;
 };
 
+/** He is after the pointer, or on his way home. */
+export const MOVES: string[] = ["notice", "crouch", "run", "pounce", "skid"];
 const LOVE = ["Prrr. Lagi.", "Boss approves."];
 const HUFF = "Apa tengok-tengok?";
-/** One full stroke of Buddy's hand. The CSS animation in Buddy.module.css uses the same time. */
+/** One full stroke of Buddy's hand. STROKES in buddy/brain.ts has the arm for all three. */
 const STROKE = 0.9;
 const NAP = 24, NOTICE = 0.3, CROUCH = 0.4;
 // These are in drawn pixels, so he moves the same at every size.
@@ -47,10 +49,10 @@ const SPEED = 245, ACCEL = 1000, GAP = 5, LEAP = 44, HIGH = 11, STRIDE = 8.7;
 
 const DIRS: [Heading, boolean][] = [["E", false], ["SE", false], ["S", false], ["SE", true], ["E", true], ["NE", true], ["N", false], ["NE", false]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const hit = (a: Box, b: Box, pad = 0) => a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
+export const hit = (a: Box, b: Box, pad = 0) => a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
 
 export function createOyen(start: World, random: () => number = Math.random) {
-  let world = start, now = 0, bits: Bit[] = [];
+  let world = start, now = 0, quiet = 0, bits: Bit[] = [];
   const rand = (a: number, b: number) => a + random() * (b - a);
   const toy = { x: 0, y: 0, on: false, dot: false, moved: -9, hover: null as Box | null };
   const gaze = { x: 0, y: 0, at: -9 };
@@ -71,13 +73,19 @@ export function createOyen(start: World, random: () => number = Math.random) {
     const s = world.scale;
     return { l: x - 11 * s, r: x + 11 * s, t: y - 28 * s, b: y };
   };
+  const inPlace = () => cat.x === world.home.x && cat.y === world.home.y;
   const covered = (x: number, y: number) => world.windows.some((w) => hit(body(x, y), w));
-  const taken = (x: number, y: number) => covered(x, y) || (!!world.buddyBox && hit(body(x, y), world.buddyBox));
+  const taken = (x: number, y: number) => covered(x, y) || hit(body(x, y), world.buddyBox);
   /** Space between his body and the pointer arrow. 0 means he covers it. */
   function gapTo(x: number, y: number) {
     const b = body(x, y), [l, t, w, h] = toy.dot ? [toy.x - 6, toy.y - 6, 12, 12] : [toy.x, toy.y, 12, 19];
     return Math.hypot(Math.max(b.l - l - w, l - b.r, 0), Math.max(b.t - t - h, t - b.b, 0));
   }
+
+  /** So close that he has no reason to get up. */
+  const near = () => gapTo(cat.x, cat.y) <= (GAP + 13) * world.scale;
+  /** He sits on the thing under the pointer. */
+  const inTheWay = () => toy.on && !toy.dot && !cat.atHome && !!toy.hover && hit(body(cat.x, cat.y), toy.hover, -4);
 
   /** The best free place beside the pointer: close, on the screen and off anything useful. */
   function findSpot(): Spot | null {
@@ -131,11 +139,12 @@ export function createOyen(start: World, random: () => number = Math.random) {
   }
   const settle = () => { cat.seen = { x: toy.x, y: toy.y }; };
 
-  /** Every quiet moment asks this: is there something worth chasing? */
+  /** Is there something worth chasing? */
+  const tempted = () => now >= quiet && !world.calm && toy.on && (!cat.worn || toy.dot) && !near()
+    && Math.hypot(toy.x - cat.seen.x, toy.y - cat.seen.y) >= (cat.mood === "sleep" ? 60 : 16);
+  /** Every quiet moment asks him that. */
   function react() {
-    if (world.calm || !toy.on || (cat.worn && !toy.dot)) return false;
-    if (gapTo(cat.x, cat.y) <= (GAP + 13) * world.scale) return false;
-    if (Math.hypot(toy.x - cat.seen.x, toy.y - cat.seen.y) < (cat.mood === "sleep" ? 60 : 16)) return false;
+    if (!tempted()) return false;
     const spot = findSpot();
     if (!spot || Math.hypot(spot.x - cat.x, spot.y - cat.y) < 8 * world.scale) { settle(); return false; }
     cat.bang = now; cat.atHome = false; cat.batted = false; cat.rest = 0; cat.washed = false; cat.say = "";
@@ -163,7 +172,7 @@ export function createOyen(start: World, random: () => number = Math.random) {
   }
   function arriveHome() {
     cat.x = cat.spot.x; cat.y = cat.spot.y; cat.goingHome = false;
-    cat.atHome = cat.x === world.home.x && cat.y === world.home.y;
+    cat.atHome = inPlace();
     cat.rest = 0; cat.washed = false; cat.nextPat = 0.5; cat.flip = false;
     if (toy.on) settle();
     go("idle");
@@ -188,8 +197,11 @@ export function createOyen(start: World, random: () => number = Math.random) {
     const s = world.scale;
     if (!world.calm) while (n--) bits.push({ kind: "dust", x: cat.x + rand(-8, 8) * s, y: cat.y - rand(0, 2) * s, vx: rand(-13, 13) * s - cat.vx * 0.1, vy: rand(-11, -2) * s, t: 0, life: rand(life / 2, life) });
   }
+  /** Right and left in turn: over his head at home, and beside it when he is out, because Buddy's hand may lie on it. */
   function heart() {
-    if (!world.calm) bits.push({ kind: "heart", x: cat.x + rand(-9, 9) * world.scale, y: cat.y - 25 * world.scale, vx: rand(-4, 4) * world.scale, vy: -11 * world.scale, t: 0, life: 1.2 });
+    if (world.calm) return;
+    const s = world.scale, side = (bits.at(-1)?.x ?? 0) > cat.x ? -1 : 1, [x, y] = cat.atHome ? [rand(1, 9), 25] : [rand(10, 14), 21];
+    bits.push({ kind: "heart", x: cat.x + side * x * s, y: cat.y - y * s, vx: side * rand(0, 3) * s, vy: -11 * s, t: 0, life: 1.2 });
   }
 
   function run(dt: number) {
@@ -230,9 +242,8 @@ export function createOyen(start: World, random: () => number = Math.random) {
   function rest(dt: number) {
     if (react()) return;
     if (covered(cat.x, cat.y) && !cat.atHome) return goHome(); // a window opened on top of him
-    // Never sit on the thing under the pointer.
-    if (toy.on && !toy.dot && toy.hover && !cat.atHome && hit(body(cat.x, cat.y), toy.hover, -4) && now - toy.moved > 0.12 && now - cat.movedOff > 1) {
-      cat.movedOff = now;
+    if (inTheWay() && now - toy.moved > 0.12 && now - cat.movedOff > 1) {
+      cat.movedOff = now; settle(); // so he doesn't turn round half-way
       return goHome();
     }
     if (cat.mood === "watch") { if (cat.t > 1) go("idle"); return; }
@@ -247,7 +258,7 @@ export function createOyen(start: World, random: () => number = Math.random) {
       // He may have only got up and never left, so being home already still counts as going home.
       if (spot === world.home || Math.hypot(spot.x - cat.x, spot.y - cat.y) > 5) return goHome();
     }
-    if (cat.atHome && world.buddy && cat.rest > cat.nextPat) { cat.nextHeart = 0.4; return go("petted"); }
+    if (cat.atHome && cat.rest > cat.nextPat) return go("petted");
     if (world.calm) return;
     if (!cat.washed && cat.rest > NAP * 0.35) { cat.washed = true; return go("wash"); }
     if (cat.rest > NAP) go("yawn");
@@ -265,10 +276,9 @@ export function createOyen(start: World, random: () => number = Math.random) {
       case "tired": if (cat.t > 1.6) { go("idle"); cat.rest = 1.2; } return;
       case "petted":
         if (react()) return;
-        if (!world.buddy || !cat.atHome) return go("idle");
-        if (cat.t > cat.nextHeart) { cat.nextHeart += 1.3; heart(); }
+        if (!cat.atHome) return go("idle");
         // With reduced motion the hand simply stays on his head.
-        if (!world.calm && cat.t > STROKE * 7) { go("idle"); cat.nextPat = cat.rest + rand(7, 11); }
+        if (!world.calm && cat.t > STROKE * 3) { go("idle"); cat.nextPat = cat.rest + rand(12, 16); }
         return;
       case "bat": if (!react() && cat.t > 0.95) { go("proud"); cat.t = 0.4; } return;
       case "wash": if (!react() && cat.t > 2.2) go("idle"); return;
@@ -313,7 +323,7 @@ export function createOyen(start: World, random: () => number = Math.random) {
   return {
     /** The pointer moved over the open desktop. `hover` is the button or link under it. */
     point(x: number, y: number, hover: Box | null = null, dot = false) {
-      if (dot) cat.seen = { x: -999, y: -999 };
+      if (dot) { cat.seen = { x: -999, y: -999 }; quiet = 0; } // a tap is a call
       Object.assign(toy, { x: clamp(x, 0, world.width), y: clamp(y, 0, world.ground), on: true, dot, hover, moved: dot ? now - 1 : now });
       Object.assign(gaze, { x, y, at: now });
     },
@@ -323,13 +333,15 @@ export function createOyen(start: World, random: () => number = Math.random) {
       if (x !== undefined && y !== undefined) Object.assign(gaze, { x, y, at: now });
     },
     /** True while he is still on his way to a tapped spot. */
-    get hunting() { return toy.on && toy.dot && ["notice", "crouch", "run", "pounce", "skid"].includes(cat.mood); },
+    get hunting() { return toy.on && toy.dot && MOVES.includes(cat.mood); },
     touches(x: number, y: number) {
       const s = world.scale, lying = cat.mood === "sleep";
       return Math.abs(x - cat.x) < (lying ? 18 : 12) * s && y > cat.y - cat.z - (lying ? 16 : 29) * s && y < cat.y + 2 * s;
     },
     pet() {
       cat.pets = now - cat.petAt < 2.6 ? cat.pets + 1 : 1; cat.petAt = now; cat.rest = 0; cat.bang = -9; cat.goingHome = false;
+      cat.atHome = inPlace(); // he may have pricked up his ears already, but he stays
+      cat.nextPat = Math.max(cat.nextPat, 0.5); // Buddy's arm has to come back from the rock first
       const cross = cat.pets >= 4;
       cat.say = cross ? HUFF : LOVE[(cat.pets - 1) % LOVE.length];
       cat.nextHeart = 0.05; cat.vx = cat.vy = 0;
@@ -338,6 +350,7 @@ export function createOyen(start: World, random: () => number = Math.random) {
     },
     resize(next: World) {
       const moved = next.home.x !== world.home.x || next.home.y !== world.home.y;
+      if (moved) cat.aim = null; // the place he runs to may be off the screen now
       world = next;
       if (cat.atHome && moved && cat.mood !== "run") { cat.x = next.home.x; cat.y = next.home.y; }
       cat.x = clamp(cat.x, 10 * next.scale, Math.max(10 * next.scale, next.width - 10 * next.scale)); cat.y = Math.min(cat.y, next.ground);
@@ -376,12 +389,18 @@ export function createOyen(start: World, random: () => number = Math.random) {
         }
       })();
       const startled = now - cat.bang < 0.75 && ["notice", "crouch", "run"].includes(cat.mood) ? now - cat.bang : null;
-      const hand = !cat.atHome || !world.buddy || cat.mood === "love" || cat.mood === "huff" ? null
+      const hand = !cat.atHome || cat.mood === "love" || cat.mood === "huff" ? null
         : cat.mood === "petted" ? "stroke" : cat.mood === "sleep" ? "belly" : "head";
-      return { x: cat.x, y: cat.y, z: cat.z, flip: cat.flip, hand, startled, say: cat.say, bits, name, f, dir: cat.dir, gx: x, gy: y };
+      return { x: cat.x, y: cat.y, z: cat.z, flip: cat.flip, hand, startled, say: cat.say, bits, mood: cat.mood, t: cat.t, name, f, dir: cat.dir, gx: x, gy: y };
     },
-    /** For tests. */
-    get state() { return { mood: cat.mood, x: cat.x, y: cat.y, atHome: cat.atHome, goingHome: cat.goingHome, energy: cat.energy, gap: gapTo(cat.x, cat.y) }; },
+    /** One of Buddy's scenes puts him down here. He has already sat still for `sat` seconds, and nothing is worth chasing for the next `hush`. */
+    place({ x, y }: Spot, sat: number, hush: number) {
+      Object.assign(cat, { x, y, goingHome: false, flip: false, heading: 2, rest: sat, nextPat: sat + 0.2, washed: false, say: "", hot: -9 }); // and has calmed down, so he notices the pointer before he runs
+      cat.atHome = inPlace();
+      quiet = now + hush; bits = [];
+      go("idle"); rest(0); // he goes on at once
+    },
+    /** `restless`: he wants to get up, also out of one of Buddy's scenes. A tap calls him anyway. */
+    get state() { return { mood: cat.mood, x: cat.x, y: cat.y, atHome: cat.atHome, goingHome: cat.goingHome, restless: inTheWay() || (!toy.dot && tempted()), energy: cat.energy, gap: gapTo(cat.x, cat.y) }; },
   };
 }
-export type OyenBrain = ReturnType<typeof createOyen>;

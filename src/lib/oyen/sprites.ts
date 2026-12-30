@@ -8,7 +8,8 @@
 
 type Point = [number, number];
 type Mask = Uint8Array;
-type Pixels = (string | 0)[];
+/** `head` is the middle of the top row of his head, for a hand to rest on. */
+type Pixels = (string | 0)[] & { head?: Point };
 type Pattern = (x: number, y: number, top: number, bottom: number) => string | null | undefined;
 type Paint = { base?: string; light?: string; dark?: string; crease?: string | null; pattern?: Pattern; shade?: number };
 type Ears = "up" | "perk" | "flat";
@@ -130,6 +131,7 @@ function drawHead(px: Pixels, x: number, top: number, o: Face = {}) {
   const hw = (HEAD_WIDTH - 1) / 2, H = HEAD_IN.length;
   const { ears = 'up', eyes = 'open', gx = 0, gy = 0, fx = 0, fy = 0, mouth = 'shut', back = false, lean = 0, blush = false, tongue = false } = o;
   x = Math.round(x); top = Math.round(top);
+  px.head = [x, top];
 
   // ears
   const stamp = EARS[ears], eh = stamp.length;
@@ -457,13 +459,20 @@ const LOOKS: Record<Exclude<OyenPose, "sleep">, (f: number, gx: number, gy: numb
 };
 
 const isMove = (name: OyenMove | OyenPose): name is OyenMove => name === "run" || name === "crouch" || name === "pounce" || name === "skid";
-const cache = new Map<string, HTMLCanvasElement>();
+const cache = new Map<string, { canvas: HTMLCanvasElement; head: Point }>();
 
 /**
  * One frame of Oyen as a small canvas. Frames are drawn once and kept.
  * `dir` matters for moves only. `gx` and `gy` (-1, 0 or 1) say where he looks when he sits.
  */
 export function oyenFrame(name: OyenMove | OyenPose, f = 0, dir: Heading = "S", gx = 0, gy = 0): HTMLCanvasElement {
+  return frame(name, f, dir, gx, gy).canvas;
+}
+/** The middle of the top row of his head in that frame. (0,0) is the ground between his paws. */
+export function oyenHead(name: OyenMove | OyenPose, f = 0, dir: Heading = "S", gx = 0, gy = 0): Point {
+  return frame(name, f, dir, gx, gy).head;
+}
+function frame(name: OyenMove | OyenPose, f: number, dir: Heading, gx: number, gy: number) {
   f = ((Math.floor(f) % OYEN_FRAMES[name]) + OYEN_FRAMES[name]) % OYEN_FRAMES[name];
   const key = `${name}|${f}|${dir}|${gx}|${gy}`;
   const ready = cache.get(key);
@@ -482,8 +491,9 @@ export function oyenFrame(name: OyenMove | OyenPose, f = 0, dir: Heading = "S", 
     g.fillStyle = colour;
     g.fillRect(i % GW, Math.floor(i / GW), 1, 1);
   });
-  cache.set(key, canvas);
-  return canvas;
+  const made = { canvas, head: px.head! };
+  cache.set(key, made);
+  return made;
 }
 
 /** Draws a frame with his paws on (x, y), `scale` screen pixels to each drawn pixel. */

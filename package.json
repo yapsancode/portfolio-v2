@@ -9,7 +9,7 @@
     "lint": "eslint",
     "wasm:2048": "node scripts/build-2048-wasm.mjs",
     "test:2048:replay": "node scripts/test-2048-replay.mjs",
-    "test": "node --test scripts/buddy.test.mjs scripts/desktop-icons.test.mjs scripts/oyen.test.mjs"
+    "test": "node --test scripts/buddy.test.mjs scripts/desktop-icons.test.mjs scripts/oyen.test.mjs scripts/pair.test.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
