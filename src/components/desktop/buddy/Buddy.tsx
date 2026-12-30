@@ -9,11 +9,13 @@ type Props = Omit<ChatProps, "handOut"> & {
   phone: boolean;
   /** A window covers the whole desktop, so nobody can see him. */
   hidden: boolean;
+  /** The window in which the visitor has just opened something. A new object every time. */
+  opened: { window: string } | null;
   onTalk: () => void;
 };
 
 /** Buddy on the taskbar, his cat on the wallpaper, and the chat. Screen readers only meet the button and the chat. */
-export default function Buddy({ talking, phone, hidden, onTalk, onClose, ...chat }: Props) {
+export default function Buddy({ talking, phone, hidden, opened, onTalk, onClose, ...chat }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const actor = useRef<HTMLButtonElement>(null);
   const stage = useRef<Stage>(null);
@@ -26,6 +28,7 @@ export default function Buddy({ talking, phone, hidden, onTalk, onClose, ...chat
   }, []);
   useEffect(() => stage.current!.setPhone(phone), [phone]);
   useEffect(() => { if (hidden) stage.current!.pause(); else stage.current!.play(); }, [hidden]);
+  useEffect(() => { if (opened) stage.current!.opened(opened.window); }, [opened]);
   // His mouth moves with every new line. When the chat opens, `talk` comes last and gives him his hello.
   useEffect(() => stage.current!.pair.answer(), [chat.step, chat.disturbed]);
   useEffect(() => stage.current!.pair.talk(talking), [talking]);
@@ -41,6 +44,7 @@ export default function Buddy({ talking, phone, hidden, onTalk, onClose, ...chat
       <canvas data-part="back" className={styles.layer} aria-hidden="true" />
       <canvas data-part="oyen" className={`${styles.layer} ${styles.oyen}`} aria-hidden="true" />
       <canvas data-part="front" className={styles.layer} aria-hidden="true" />
+      <canvas data-part="paw" className={`${styles.layer} ${styles.paw}`} aria-hidden="true" />
       <div
         className={styles.stand}
         // The icons need a double-click, so people try that here too. The second click would press whatever comes next.

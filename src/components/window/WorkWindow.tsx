@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { MOBILE_QUERY } from "@/components/desktop/mobile";
 import PixelIcon from "@/components/desktop/PixelIcon";
 import { projects, workCategories, type Project } from "@/config/site";
+import type { WindowContentProps } from "./windowRegistry";
 
 const WORK_PATH = "C:\\isyraf\\work";
 const folders = workCategories.map((name) => ({
@@ -122,7 +123,7 @@ function Preview({ project }: { project: Project }) {
 const linkButton =
   "bevel-out bg-win-face px-3 py-1.5 font-pixel text-base leading-none text-black focus-visible:outline-1 focus-visible:-outline-offset-4 focus-visible:outline-dotted focus-visible:outline-black active:translate-x-px active:translate-y-px";
 
-export default function WorkWindow() {
+export default function WorkWindow({ onOpenItem }: Pick<WindowContentProps, "onOpenItem">) {
   const [folder, setFolder] = useState<(typeof folders)[number] | null>(null);
   const [selected, setSelected] = useState<Project | null>(null);
   // Return focus to the item we just closed in its parent folder.
@@ -227,6 +228,7 @@ export default function WorkWindow() {
                     onOpen={() => {
                       setLastOpened(null);
                       setSelected(project);
+                      onOpenItem();
                     }}
                   >
                     <Thumbnail project={project} />
@@ -256,6 +258,7 @@ export default function WorkWindow() {
                   onOpen={() => {
                     setLastOpened(null);
                     setFolder(item);
+                    onOpenItem();
                   }}
                 >
                   <PixelIcon name="folder" size={64} />

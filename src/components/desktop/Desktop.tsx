@@ -234,6 +234,9 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
   // A phone's window also covers the chat.
   const noRoom = isMobile && fullWindow, chatOnTop = buddy.talking && !noRoom, closeChat = buddy.close;
 
+  // Oyen wants to see everything that is opened. A new object each time, so opening the same thing again counts too.
+  const [opened, setOpened] = useState<{ window: WindowId } | null>(null);
+
   const openWindow = (id: WindowId) => {
     if (isMobile) {
       // Touch fallback: one full-screen window at a time.
@@ -243,6 +246,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
       return;
     }
     dispatch({ type: "OPEN", id, rect: getDesktopRect(id) });
+    setOpened({ window: id });
   };
 
   // Give desktop visitors immediate context without covering the mobile desktop.
@@ -271,6 +275,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
     return (
       <Window
         key={win.id}
+        id={win.id}
         title={win.title}
         icon={windowDefaults[win.id].icon}
         x={win.x}
@@ -291,7 +296,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           dispatch({ type: "RESIZE", id: win.id, x, y, width, height })
         }
       >
-        <Content onOpenWindow={openWindow} />
+        <Content onOpenWindow={openWindow} onOpenItem={() => setOpened({ window: win.id })} />
       </Window>
     );
   };
@@ -386,6 +391,7 @@ function DesktopRoot({ launch }: { launch?: WindowId }) {
           talking={buddy.talking}
           phone={isMobile}
           hidden={fullWindow && !chatOnTop}
+          opened={opened}
           onTalk={buddy.open}
           onClose={buddy.close}
           calls={buddy.calls}

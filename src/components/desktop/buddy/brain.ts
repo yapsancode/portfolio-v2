@@ -6,7 +6,8 @@
  * There are no browser APIs in here, so scripts/pair.test.mjs can run him with a fixed clock.
  */
 import type { Heading, OyenMove, OyenPose } from "@/lib/oyen/sprites";
-import { MOVES, type Hand, type Mood, type Spot } from "../oyen/roam";
+import type { Spot } from "../oyen/places";
+import { MOVES, type Hand, type Mood } from "../oyen/roam";
 import { WRIST, type Arm, type Body, type HandView, type Look, type Pose, type Say } from "./sprites";
 
 /** What he can see of the desktop. */
@@ -21,7 +22,7 @@ export type Sight = {
   high: number;
   pointer: Spot & { on: boolean };
   /** Oyen, as he is now. `held` means that one of Buddy's scenes has him. */
-  cat: Spot & { name: OyenMove | OyenPose; mood: Mood | "held"; t: number; dir: Heading; flip: boolean; hand: Hand | null; atHome: boolean; goingHome: boolean; restless: boolean };
+  cat: Spot & { name: OyenMove | OyenPose; mood: Mood | "held"; t: number; dir: Heading; flip: boolean; hand: Hand | null; atHome: boolean; goingHome: boolean; restless: boolean; errand: "ride" | "peek" | null; side: number };
 };
 /** Oyen, while one of Buddy's scenes holds him. */
 export type Held = Spot & {
@@ -30,8 +31,8 @@ export type Held = Spot & {
   rest: number;
   quiet: number;
 };
-/** The hand on Oyen's head, while it is out with him. */
-export type HandOut = { view: HandView; mirror: boolean; dx: number; dy: number };
+/** The hand on Oyen's head, while it is out with him. `behind`: between his ears, so his whole face can be seen. */
+export type HandOut = { view: HandView; mirror: boolean; dx: number; dy: number; behind?: boolean };
 type Face = { body: Body; look: Look; say?: Say };
 type Pat = [ms: number, arm: Arm, hand: HandView];
 
@@ -40,6 +41,9 @@ export const PLACE: Spot = { x: -25, y: 0 };
 /** The arm here and the hand over there read the same row, so they can never get out of time. */
 const PAT: Pat[] = [[170, "up", "up"], [70, "rest", "tap"], [380, "press", "flat"], [140, "slide", "flat"], [440, "rest", "flat"]]; // 1.2 s, far away
 const SLOW: Pat[] = [[3300, "rest", "flat"], [160, "rest", "tap"], [300, "up", "up"], [240, "rest", "tap"]]; // 4 s, while he talks
+/** In an icon he is a guest, and gets a pat now and then. Behind a window the hand gives him away. */
+const GUEST: Pat[] = [[1500, "rest", "flat"], ...PAT, ...PAT, [5200, "rest", "flat"]], GIVEAWAY: Pat[] = [...PAT, ...PAT, ...PAT, [2600, "rest", "flat"]];
+const HIDDEN: Partial<Record<Mood | "held", Pat[]>> = { ride: GUEST, peek: [[1000, "rest", "flat"]], hide: GIVEAWAY, flat: PAT };
 /** At home, on Oyen's own three strokes of 0.9 s. His head is down in the first half of each, and the hand always goes with it. */
 const STROKES: Pat[] = [
   [450, "press", "flat"], [200, "rest", "flat"], [170, "up", "up"], [80, "rest", "tap"],
@@ -126,10 +130,15 @@ export function createBrain(start: Sight, random: () => number = Math.random) {
     if (c.hand === "belly") return reach("low", ms);
     if (c.hand === "head") return talking && !see.calm && goal !== "rock" && !way.length ? follow(again(SLOW, talked)) : reach("rest", ms);
     if (c.atHome) return reach("rock", ms); // the visitor is stroking him, so Buddy takes a break
-    // He has seen the pointer. The first time the hand always goes along, later only out of the middle of a stroke.
-    goesAlong ??= talking || !seen || was === "stroke";
+    if (HIDDEN[c.mood] && c.mood !== "ride") { leave(); return handOut(0); } // behind a window it is there already. Nobody saw how
+    // He has seen the pointer. The first time the hand always goes along, later only out of the middle of a stroke. And always to a window.
+    goesAlong ??= talking || !seen || was === "stroke" || c.errand === "peek";
+    if (!goesAlong && c.errand === "peek") return reach("rest", ms); // it will be needed
     if (!goesAlong) return reach(c.mood === "notice" && arm !== "rock" ? "up" : "rock", ms); // lifted in time, and laid on the rock when he has gone
-    if (c.mood === "notice" || (c.mood === "crouch" && way.length)) { reach("rest", ms); lift = 1; return; } // his arm may still be on its way
+    if (c.mood === "notice" || (c.mood === "crouch" && way.length)) {
+      reach("rest", ms); lift = 1;
+      if (!c.errand || way.length) return; // his arm may still be on its way
+    }
     leave();
     crumble();
     handOut(0);
@@ -141,6 +150,14 @@ export function createBrain(start: Sight, random: () => number = Math.random) {
     const c = see.cat, p = see.pointer, stroked = c.mood === "love" || c.mood === "huff";
     if (MOVES.includes(c.mood)) { sat = still = 0; patted = false; slid = c.mood === "skid"; follow(REST); ride = riding(); return; }
     if (!stroked && (c.atHome || apart(c, PLACE) < 3)) return meet();
+    const busy = HIDDEN[c.mood];
+    if (busy) {
+      sat = still = 0; patted = slid = false;
+      follow(again(busy, c.t * 1000));
+      ride = { ...resting(c.flip, 20), behind: c.mood !== "ride" }; // behind a window his ears are half of the joke
+      if (c.mood === "hide") ride.dx += 7 * c.side; // or the window would hide it too
+      return;
+    }
     sat += ms; still += ms;
     if (stroked || apart(p, mark) > 6) { still = 0; mark = { x: p.x, y: p.y }; }
     follow(talking ? again(SLOW, talked) : REST);
@@ -152,6 +169,7 @@ export function createBrain(start: Sight, random: () => number = Math.random) {
   /** On a head that moves. The hand is mirrored together with Oyen, and `mirror` keeps the wrist behind him, or towards Buddy when he sits. */
   function riding(): HandOut {
     const c = see.cat, how = (view: HandView, mirror: boolean, dy = 0): HandOut => ({ view, mirror, dx: 0, dy });
+    if (c.errand && c.name === "notice") return { ...how("flat", c.flip, -2), behind: true }; // his ears are up, and everyone has to see that
     // On the way home it lies there as it does at home, so nothing turns round when he arrives.
     if (c.name === "notice" || c.name === "crouch" || c.dir === "S" || c.goingHome) return how("flat", c.flip);
     if (c.dir === "N" || c.dir === "NE") return how("behind", c.flip);

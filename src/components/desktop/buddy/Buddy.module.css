@@ -18,6 +18,10 @@
   image-rendering: pixelated;
   will-change: transform;
 }
+/* In an icon, Oyen is behind it and only his arm is in front. When it is dragged, all three are above the windows. */
+.paw { z-index: 11; }
+.oyen[data-lifted] { z-index: 24; }
+.paw[data-lifted] { z-index: 26; }
 /* The part of him that can be pressed: BOX in pair.ts. */
 .stand {
   position: absolute;
@@ -37,7 +41,7 @@
 .actor:focus-visible { outline: 1px dotted white; outline-offset: 4px; }
 
 /* While he talks he comes to the front, and so does Oyen when he sits beside him. */
-.pair[data-talking] :is(.layer:not(.oyen), .oyen[data-beside], .stand) { z-index: 22; }
+.pair[data-talking] :is(.layer:not(.oyen, .paw), .oyen[data-beside], .stand) { z-index: 22; }
 
 /* A few words on a scrap of paper. */
 .word {

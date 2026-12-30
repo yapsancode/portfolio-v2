@@ -640,6 +640,12 @@ body {
   border: 1px dotted #fff;
 }
 
+/* Oyen sits in it. The highlight would lie across his face. */
+.desktop-icon[data-taxi]:not(:focus-visible) {
+  border-color: transparent;
+  background: transparent;
+}
+
 .desktop-icon:focus-visible {
   outline: none;
   border: 1px dotted #fff;

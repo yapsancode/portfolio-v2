@@ -4,7 +4,9 @@
  *
  * There are no browser APIs in here, so scripts/pair.test.mjs runs the real pair with a fixed clock.
  */
-import { createOyen, hit, type Box, type Spot, type View, type World } from "../oyen/roam";
+import type { Seat, Shade } from "../oyen/errands";
+import { hit, type Box, type Spot } from "../oyen/places";
+import { createOyen, type View, type World } from "../oyen/roam";
 import { PLACE, createBrain, type Held, type Sight } from "./brain";
 
 export type Desk = {
@@ -29,7 +31,7 @@ export type Shown = Omit<View, "mood"> & { mood: View["mood"] | "held" };
 export const BOX: Box = { l: -12, t: -57, r: 22, b: 0 };
 
 export function createPair(start: Desk, random: () => number = Math.random) {
-  let desk = start, held: Held | null = null;
+  let desk = start, held: Held | null = null, talking = false;
   const pointer = { x: 0, y: 0, on: false };
 
   const box = (left = BOX.l): Box => ({ l: desk.x + left * desk.scale, t: desk.ground + BOX.t * desk.scale, r: desk.x + BOX.r * desk.scale, b: desk.ground });
@@ -46,17 +48,17 @@ export function createPair(start: Desk, random: () => number = Math.random) {
 
   function oyen(): Shown {
     if (!held) return cat.view();
-    return { ...held, ...onScreen(held), z: 0, dir: "S", mood: "held", t: 0, hand: null, startled: null, bits: [], say: "" };
+    return { ...held, ...onScreen(held), z: 0, dir: "S", mood: "held", t: 0, hand: null, startled: null, bits: [], say: "", arm: null, lifted: false };
   }
   function sight(): Sight {
-    const { name, mood, t, dir, flip, hand, ...at } = oyen(), { atHome, goingHome, restless } = cat.state, high = at.y - 22 * desk.scale;
+    const { name, mood, t, dir, flip, hand, ...at } = oyen(), { atHome, goingHome, restless, errand, side } = cat.state, high = at.y - 22 * desk.scale;
     const head: Box = { l: at.x, r: at.x, t: high, b: high }; // where the hand lies
     return {
       calm: desk.calm, phone: desk.phone,
       covered: desk.windows.some((w) => hit(box(-54), w) || (held && hit(head, w))), // his word needs room to the left
       left: -desk.x / desk.scale, high: desk.ground / desk.scale,
       pointer: { ...from(pointer), on: pointer.on },
-      cat: { ...from(at), name, mood, t, dir, flip, hand, atHome, goingHome, restless },
+      cat: { ...from(at), name, mood, t, dir, flip, hand, atHome, goingHome, restless, errand, side },
     };
   }
   const brain = createBrain(sight(), random);
@@ -80,11 +82,24 @@ export function createPair(start: Desk, random: () => number = Math.random) {
   return {
     resize(next: Desk) { desk = next; cat.resize(world()); },
     step,
-    talk: brain.talk, answer: brain.answer, hover: brain.hover, uncover: brain.uncover,
+    /** The chat opens or closes. Oyen comes home for it. */
+    talk(on: boolean) { talking = on; if (on) cat.comeHome(); brain.talk(on); },
+    answer: brain.answer, hover: brain.hover, uncover: brain.uncover,
     /** The pointer moved over the open desktop. `over` is the button under it. */
     point(x: number, y: number, over: Box | null = null) { Object.assign(pointer, { x, y, on: true }); cat.point(x, y, over); },
     /** It went into a window, or left the page. */
     ignore(x?: number, y?: number) { Object.assign(pointer, { x: x ?? pointer.x, y: y ?? pointer.y, on: false }); cat.ignore(x, y); },
+    /** An icon is dragged, or he is in it and it may have moved. */
+    carry(seat: Seat) { if (talking) return; if (seat.held) free(); cat.carry(seat); },
+    /** The visitor has opened something in this window. Oyen has to see it. */
+    opened(shade: Shade) { if (talking) return; free(); cat.opened(shade); },
+    /** Where that window is now. */
+    shade: cat.shade,
+    /** What he is up to out there, and which icon he sits in. */
+    get errand() { return cat.state.errand; },
+    get rides() { return cat.state.rides; },
+    /** Nobody can see the desktop any more, so he is back in his place. */
+    forget() { if (cat.state.errand) cat.place(world().home, 0, 0); },
     /** On a phone he comes to wherever the wallpaper is tapped. False if he stays where he is. */
     call(x: number, y: number) {
       free();
